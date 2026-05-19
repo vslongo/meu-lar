@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nosso Lar ♡</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css" />
+
+  <!-- ─── FIREBASE SDK ─── -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <style>
+    /* ── TOKENS ── */
+    :root {
+      --sand:         #F5EFE6;
+      --sand-mid:     #EAD9C5;
+      --sand-dark:    #D9C4A8;
+      --terra:        #C8714A;
+      --terra-light:  #D9895F;
+      --terra-pale:   #F2DDD3;
+      --white:        #FAFAF8;
+      --moss:         #6B7E5C;
+      --moss-light:   #859970;
+      --moss-pale:    #D4E0CB;
+      --dark:         #2C2420;
+      --mid:          #6B5A52;
+      --soft:         #A09088;
+      --r-sm:         10px;
+      --r-md:         16px;
+      --r-lg:         24px;
+      --shadow:       0 2px 12px rgba(44,36,32,.08);
+      --shadow-hover: 0 8px 28px rgba(44,36,32,.16);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'DM Sans', sans-serif; background: var(--sand); color: var(--dark); min-height: 100vh; }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--sand); }
+    ::-webkit-scrollbar-thumb { background: var(--sand-dark); border-radius: 3px; }
+
+    /* ── SETUP BANNER ── */
+    .setup-banner {
+      background: linear-gradient(135deg, #2C2420, #4A3028);
+      color: #fff; padding: 0; overflow: hidden;
+    }
+    .setup-inner {
+      max-width: 1240px; margin: 0 auto; padding: 24px 24px;
+    }
+    .setup-banner h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .setup-banner h2 i { color: #FFB347; }
+    .setup-banner p { font-size: 14px; opacity: .8; margin-bottom: 20px; line-height: 1.5; }
+    .setup-steps {
+      display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;
+    }
+    .setup-step {
+      display: flex; gap: 12px; align-items: flex-start;
+    }
+    .step-num {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--terra); color: #fff;
+      font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .setup-step div { font-size: 13px; line-height: 1.5; opacity: .9; }
+    .setup-step code {
+      background: rgba(255,255,255,.12); padding: 2px 7px;
+      border-radius: 5px; font-family: monospace; font-size: 12px;
+      color: #FFD580;
+    }
+    .setup-step a { color: #80CFFF; }
+    .config-block {
+      background: rgba(0,0,0,.35); border-radius: var(--r-sm);
+      padding: 16px; font-family: monospace; font-size: 12px;
+      color: #B8D4FF; line-height: 1.8; overflow-x: auto;
+      margin-bottom: 16px;
+    }
+    .config-block .key   { color: #FFD580; }
+    .config-block .value { color: #80FF9F; }
+    .config-block .placeholder { color: #FF9090; font-style: italic; }
+    .setup-dismiss {
+      background: var(--terra); color: #fff; border: none;
+      padding: 10px 22px; border-radius: 50px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(250,250,248,.96);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--sand-mid);
+    }
+    .header-inner {
+      max-width: 1240px; margin: 0 auto; padding: 0 24px;
+      height: 72px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 24px; font-weight: 700; color: var(--terra);
+      display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    }
+    .logo i { font-size: 22px; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .header-total { text-align: right; }
+    .header-total-label { font-size: 10px; color: var(--soft); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+    .header-total-value { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--terra); line-height: 1.15; }
+
+    .btn-icon {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 1.5px solid var(--sand-mid);
+      background: var(--white); color: var(--mid);
+      cursor: pointer; font-size: 19px;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .18s; position: relative;
+    }
+    .btn-icon:hover { border-color: var(--terra); color: var(--terra); }
+    .btn-icon .dot {
+      position: absolute; top: 2px; right: 2px;
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--moss); border: 2px solid var(--white);
+    }
+
+    .add-btn {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--terra); color: #fff;
+      border: none; padding: 10px 22px; border-radius: 50px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: all .2s; white-space: nowrap;
+    }
+    .add-btn:hover { background: var(--terra-light); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(200,113,74,.35); }
+    .add-btn i { font-size: 18px; }
+
+    /* ── SYNC STATUS ── */
+    .sync-bar {
+      background: var(--white); border-bottom: 1px solid var(--sand-mid);
+      padding: 6px 24px;
+    }
+    .sync-inner {
+      max-width: 1240px; margin: 0 auto;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      flex-wrap: wrap;
+    }
+    .sync-status {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 12px; color: var(--soft);
+    }
+    .sync-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--sand-dark); flex-shrink: 0;
+    }
+    .sync-dot.online  { background: var(--moss); }
+    .sync-dot.offline { background: #EF4444; }
+    .sync-dot.syncing { background: #F59E0B; animation: pulse .8s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .casa-code {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 12px; color: var(--mid);
+    }
+    .casa-code span {
+      font-family: monospace; font-size: 13px; font-weight: 700;
+      background: var(--sand); padding: 2px 10px; border-radius: 6px;
+      letter-spacing: .05em; color: var(--terra);
+    }
+    .casa-code button {
+      border: none; background: none; cursor: pointer;
+      color: var(--soft); font-size: 15px; padding: 2px;
+      transition: color .15s;
+    }
+    .casa-code button:hover { color: var(--terra); }
+
+    /* ── MAIN ── */
+    .main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
+
+    /* ── STATS ── */
+    .stats-bar { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 28px; }
+    .stat-card { background: var(--white); border-radius: var(--r-md); padding: 16px 20px; box-shadow: var(--shadow); }
+    .stat-label { font-size: 10px; color: var(--soft); text-transform: uppercase; letter-spacing: .07em; font-weight: 600; margin-bottom: 5px; }
+    .stat-value { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: var(--dark); }
+    .stat-value.c-terra { color: var(--terra); }
+    .stat-value.c-moss  { color: var(--moss); }
+
+    /* ── FILTER ── */
+    .filter-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+    .filter-label { font-size: 13px; font-weight: 500; color: var(--mid); }
+    .filter-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip { padding: 6px 16px; border-radius: 50px; border: 1.5px solid var(--sand-dark); background: var(--white); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--mid); cursor: pointer; transition: all .2s; }
+    .chip:hover { border-color: var(--terra); color: var(--terra); }
+    .chip.active { background: var(--terra); border-color: var(--terra); color: #fff; }
+    .chip.active.moss { background: var(--moss); border-color: var(--moss); }
+
+    /* ── ROOM SECTION ── */
+    .room-section { margin-bottom: 52px; animation: fadeUp .35s ease; }
+    .room-header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+    .room-icon { width: 46px; height: 46px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #fff; flex-shrink: 0; }
+    .room-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; }
+    .room-meta { margin-left: auto; text-align: right; }
+    .room-count { font-size: 11px; color: var(--soft); margin-bottom: 1px; }
+    .room-total { font-size: 16px; font-weight: 600; color: var(--mid); }
+
+    /* ── CARDS ── */
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(256px, 1fr)); gap: 20px; }
+    .item-card { background: var(--white); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; transition: transform .25s ease, box-shadow .25s ease; animation: fadeUp .35s ease; }
+    .item-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
+    .item-card.purchased { opacity: .62; }
+    .item-card.purchased .item-name { text-decoration: line-through; color: var(--soft); }
+    .card-img-wrap { position: relative; width: 100%; height: 188px; background: var(--sand); overflow: hidden; }
+    .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease; }
+    .item-card:hover .card-img-wrap img { transform: scale(1.04); }
+    .card-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--sand-dark); }
+    .card-placeholder i { font-size: 44px; }
+    .card-placeholder span { font-size: 12px; color: var(--soft); }
+    .badge-priority { position: absolute; top: 12px; right: 12px; padding: 4px 10px; border-radius: 50px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .p-alta  { background: #FEE2E2; color: #C41A1A; }
+    .p-media { background: #FEF3C7; color: #B45309; }
+    .p-baixa { background: #DCFCE7; color: #15803D; }
+    .badge-purchased { position: absolute; top: 12px; left: 12px; background: var(--moss); color: #fff; padding: 4px 10px; border-radius: 50px; font-size: 10px; font-weight: 700; display: flex; align-items: center; gap: 4px; text-transform: uppercase; letter-spacing: .06em; }
+    .card-body { padding: 16px; }
+    .item-name { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; line-height: 1.3; margin-bottom: 4px; color: var(--dark); }
+    .item-room-tag { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); margin-bottom: 10px; }
+    .item-price { font-family: 'Playfair Display', serif; font-size: 21px; font-weight: 700; color: var(--terra); margin-bottom: 10px; }
+    .item-notes { font-size: 13px; color: var(--mid); line-height: 1.45; background: var(--sand); padding: 8px 12px; border-radius: var(--r-sm); margin-bottom: 14px; }
+    .card-actions { display: flex; gap: 8px; }
+    .btn-act { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 10px; border-radius: var(--r-sm); border: 1.5px solid var(--sand-mid); background: transparent; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; color: var(--mid); cursor: pointer; text-decoration: none; transition: all .18s ease; }
+    .btn-act i { font-size: 15px; }
+    .btn-act:hover { border-color: var(--terra); color: var(--terra); }
+    .btn-act.buy { border-color: var(--moss-pale); color: var(--moss); }
+    .btn-act.buy:hover { background: var(--moss-pale); }
+    .btn-act.buy.done { background: var(--moss); border-color: var(--moss); color: #fff; }
+    .btn-act.del { flex: 0 0 auto; padding: 8px 10px; border-color: #FEE2E2; color: #C41A1A; }
+    .btn-act.del:hover { background: #FEE2E2; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state { text-align: center; padding: 80px 24px; color: var(--soft); }
+    .empty-state i { font-size: 72px; opacity: .25; display: block; margin-bottom: 20px; }
+    .empty-state h3 { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--mid); margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ── OVERLAY ── */
+    .overlay { position: fixed; inset: 0; background: rgba(44,36,32,.52); z-index: 200; display: flex; align-items: flex-end; justify-content: center; opacity: 0; visibility: hidden; transition: opacity .28s ease, visibility .28s ease; }
+    .overlay.open { opacity: 1; visibility: visible; }
+
+    /* ── MODAL ── */
+    .modal { background: var(--white); border-radius: 24px 24px 0 0; width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; padding: 28px 24px 36px; transform: translateY(100%); transition: transform .38s cubic-bezier(.34,1.4,.64,1); }
+    .overlay.open .modal { transform: translateY(0); }
+    .modal-handle { width: 40px; height: 4px; background: var(--sand-dark); border-radius: 2px; margin: 0 auto 20px; }
+    .modal-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; margin-bottom: 22px; display: flex; align-items: center; gap: 10px; }
+    .modal-title i { color: var(--terra); }
+    .modal-close { margin-left: auto; width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--sand); color: var(--mid); cursor: pointer; font-size: 18px; display: flex; align-items: center; justify-content: center; transition: background .18s; }
+    .modal-close:hover { background: var(--sand-dark); }
+
+    /* ── FORM ── */
+    .form-group { margin-bottom: 18px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--mid); margin-bottom: 7px; }
+    .form-label .req { color: var(--terra); }
+    .form-control { width: 100%; padding: 10px 14px; border: 1.5px solid var(--sand-mid); border-radius: var(--r-sm); font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--dark); background: var(--white); outline: none; transition: border-color .18s; }
+    .form-control:focus { border-color: var(--terra); }
+    .form-control::placeholder { color: var(--soft); }
+    textarea.form-control { resize: vertical; min-height: 72px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .url-preview-box { margin-top: 10px; border-radius: var(--r-sm); overflow: hidden; border: 1.5px solid var(--sand-mid); display: none; }
+    .url-preview-box.show { display: block; }
+    .url-preview-box img { width: 100%; height: 150px; object-fit: cover; display: block; }
+    .preview-status { padding: 14px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); background: var(--sand); }
+    .room-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .room-opt { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border-radius: var(--r-sm); border: 1.5px solid var(--sand-mid); cursor: pointer; transition: all .18s; font-size: 11px; font-weight: 500; color: var(--mid); text-align: center; line-height: 1.2; background: var(--white); }
+    .room-opt i { font-size: 22px; }
+    .room-opt:hover, .room-opt.selected { border-color: var(--terra); background: var(--terra-pale); color: var(--terra); }
+    .prio-row { display: flex; gap: 8px; }
+    .prio-opt { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 8px; border-radius: var(--r-sm); border: 1.5px solid var(--sand-mid); cursor: pointer; transition: all .18s; font-size: 13px; font-weight: 600; background: var(--white); }
+    .prio-opt i { font-size: 17px; }
+    .prio-opt[data-v="Alta"]  { color: #C41A1A; }
+    .prio-opt[data-v="Média"] { color: #B45309; }
+    .prio-opt[data-v="Baixa"] { color: #15803D; }
+    .prio-opt[data-v="Alta"]:hover,  .prio-opt[data-v="Alta"].sel  { background: #FEE2E2; border-color: #C41A1A; }
+    .prio-opt[data-v="Média"]:hover, .prio-opt[data-v="Média"].sel { background: #FEF3C7; border-color: #B45309; }
+    .prio-opt[data-v="Baixa"]:hover, .prio-opt[data-v="Baixa"].sel { background: #DCFCE7; border-color: #15803D; }
+    .submit-btn { width: 100%; padding: 15px; background: var(--terra); color: #fff; border: none; border-radius: var(--r-sm); font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: all .2s; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .submit-btn:hover { background: var(--terra-light); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(200,113,74,.35); }
+    .submit-btn i { font-size: 19px; }
+
+    /* ── SHARE MODAL ── */
+    .share-box { background: var(--sand); border-radius: var(--r-md); padding: 20px; margin-bottom: 20px; text-align: center; }
+    .share-code { font-family: monospace; font-size: 28px; font-weight: 700; letter-spacing: .12em; color: var(--terra); margin: 12px 0; }
+    .share-link { font-size: 12px; color: var(--soft); word-break: break-all; }
+    .share-actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn-share-whatsapp { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px; border-radius: var(--r-sm); border: none; background: #25D366; color: #fff; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; text-decoration: none; transition: opacity .18s; }
+    .btn-share-whatsapp:hover { opacity: .88; }
+    .btn-copy { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--r-sm); border: 1.5px solid var(--sand-dark); background: var(--white); font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: var(--mid); cursor: pointer; transition: all .18s; }
+    .btn-copy:hover { border-color: var(--terra); color: var(--terra); }
+    .share-hint { font-size: 12px; color: var(--soft); text-align: center; margin-top: 12px; line-height: 1.5; }
+
+    /* ── TOAST ── */
+    .toast-wrap { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 500; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+    .toast { background: var(--dark); color: #fff; padding: 11px 20px; border-radius: 50px; font-size: 13px; font-weight: 500; white-space: nowrap; animation: toastIn .3s ease; box-shadow: 0 4px 16px rgba(0,0,0,.25); display: flex; align-items: center; gap: 8px; }
+    .toast.success i { color: #6EE7B7; }
+    .toast.error   i { color: #FCA5A5; }
+    @keyframes toastIn { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+
+    /* ── SPINNER ── */
+    .spinner { width: 18px; height: 18px; border: 2px solid var(--sand-mid); border-top-color: var(--terra); border-radius: 50%; animation: spin .75s linear infinite; display: inline-block; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.88); } }
+    .item-card.removing { animation: fadeOut .22s ease forwards; }
+
+    /* ── RESPONSIVE ── */
+    @media (min-width: 640px) {
+      .overlay { align-items: center; }
+      .modal { border-radius: 24px; transform: scale(.92); max-height: 88vh; }
+      .overlay.open .modal { transform: scale(1); }
+      .modal-handle { display: none; }
+    }
+    @media (max-width: 900px) { .stats-bar { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 600px) {
+      .header-inner { height: 64px; padding: 0 16px; }
+      .logo { font-size: 20px; }
+      .header-total-value { font-size: 18px; }
+      .add-btn span { display: none; }
+      .add-btn { padding: 10px 14px; }
+      .main { padding: 20px 16px 60px; }
+      .stats-bar { grid-template-columns: repeat(2,1fr); gap: 10px; }
+      .form-row { grid-template-columns: 1fr; }
+      .cards-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 420px) { .cards-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<!-- ─────────────────────────────────────────────────────────
+  PASSO 1 — Cole sua configuração do Firebase aqui.
+
+  Como obter:
+  1. Acesse https://console.firebase.google.com
+  2. Crie um projeto (ou use um existente)
+  3. Clique em "Adicionar app" > ícone "</>" (Web)
+  4. Registre o app (pode deixar o nome como "Nosso Lar")
+  5. Copie o objeto firebaseConfig e cole abaixo
+  6. No menu esquerdo: Build > Realtime Database > Create database
+     Escolha a região, clique em "Start in test mode" (OK por 30 dias)
+  7. Pronto! Compartilhe o link com seu parceiro(a).
+──────────────────────────────────────────────────────────── -->
+<script>
+  const FIREBASE_CONFIG = {
+    apiKey:            "AIzaSyD3bq2exUnFL80RjYAODbWhr4UmXQZ-zso",
+    authDomain:        "nosso-lar-11d68.firebaseapp.com",
+    databaseURL:       "https://nosso-lar-11d68-default-rtdb.firebaseio.com",
+    projectId:         "nosso-lar-11d68",
+    storageBucket:     "nosso-lar-11d68.firebasestorage.app",
+    messagingSenderId: "1067417793362",
+    appId:             "1:1067417793362:web:2212a1080fb8a72b69808b"
+  };
+</script>
+
+<!-- ─── SETUP BANNER (some só quando não configurado) ─── -->
+<div class="setup-banner" id="setup-banner" style="display:none">
+  <div class="setup-inner">
+    <h2><i class="ti ti-settings-exclamation"></i> Configure o Firebase para sincronizar entre vocês dois</h2>
+    <p>Abra este arquivo HTML em um editor de texto e siga os passos abaixo. É gratuito e leva menos de 5 minutos.</p>
+    <div class="setup-steps">
+      <div class="setup-step"><div class="step-num">1</div><div>Acesse <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> e crie um projeto gratuito.</div></div>
+      <div class="setup-step"><div class="step-num">2</div><div>No projeto, clique em <code>Adicionar app</code> → ícone <code>&lt;/&gt;</code> (Web). Registre com qualquer nome.</div></div>
+      <div class="setup-step"><div class="step-num">3</div><div>Copie o <code>firebaseConfig</code> e cole no campo <code>FIREBASE_CONFIG</code> no topo do HTML.</div></div>
+      <div class="setup-step"><div class="step-num">4</div><div>No menu esquerdo: <code>Build → Realtime Database → Create database</code>. Escolha a região e clique em <code>Start in test mode</code>.</div></div>
+      <div class="setup-step"><div class="step-num">5</div><div>Hospede o arquivo no <a href="https://pages.github.com" target="_blank">GitHub Pages</a> ou <a href="https://www.netlify.com/drop" target="_blank">Netlify Drop</a> (arraste o arquivo) e compartilhe o link.</div></div>
+    </div>
+    <p style="font-size:13px;opacity:.7;margin-bottom:16px">Enquanto isso, o app funciona normalmente — os dados ficam só neste navegador.</p>
+    <button class="setup-dismiss" onclick="dismissSetup()">Entendi, usar sem sincronização por enquanto</button>
+  </div>
+</div>
+
+<!-- ─── HEADER ─── -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo"><i class="ti ti-home-heart"></i>Nosso Lar ♡</div>
+    <div class="header-right">
+      <div class="header-total">
+        <div class="header-total-label">Total a comprar</div>
+        <div class="header-total-value" id="hdr-total">R$ 0,00</div>
+      </div>
+      <button class="btn-icon" id="btn-share" title="Compartilhar com parceiro(a)">
+        <i class="ti ti-share"></i>
+        <div class="dot" id="share-dot" style="display:none"></div>
+      </button>
+      <button class="add-btn" id="btn-open-modal">
+        <i class="ti ti-plus"></i><span>Adicionar item</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ─── SYNC BAR ─── -->
+<div class="sync-bar" id="sync-bar" style="display:none">
+  <div class="sync-inner">
+    <div class="sync-status">
+      <div class="sync-dot" id="sync-dot"></div>
+      <span id="sync-label">Conectando…</span>
+    </div>
+    <div class="casa-code">
+      Código da casa: <span id="casa-code-display">—</span>
+      <button onclick="copyCode()" title="Copiar código"><i class="ti ti-copy"></i></button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── MAIN ─── -->
+<main class="main">
+  <div class="stats-bar" id="stats-bar"></div>
+  <div class="filter-bar">
+    <span class="filter-label">Mostrar:</span>
+    <div class="filter-chips">
+      <button class="chip active" data-status="todos"    onclick="setFilter('todos')">Todos</button>
+      <button class="chip"        data-status="pendente" onclick="setFilter('pendente')">Pendentes</button>
+      <button class="chip moss"   data-status="comprado" onclick="setFilter('comprado')">Comprados</button>
+    </div>
+  </div>
+  <div id="items-wrap"></div>
+</main>
+
+<!-- ─── MODAL: ADICIONAR ITEM ─── -->
+<div class="overlay" id="overlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <i class="ti ti-heart-plus"></i>Adicionar Item
+      <button class="modal-close" id="btn-close-modal"><i class="ti ti-x"></i></button>
+    </div>
+    <form id="add-form" novalidate>
+      <div class="form-group">
+        <label class="form-label" for="f-url">URL do produto <span class="req">*</span></label>
+        <input id="f-url" class="form-control" type="url" placeholder="https://www.loja.com.br/produto" autocomplete="off" />
+        <div class="url-preview-box" id="url-preview"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label" for="f-name">Nome do item <span class="req">*</span></label>
+          <input id="f-name" class="form-control" type="text" placeholder="Ex: Sofá 3 lugares" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="f-price">Preço em R$ <span class="req">*</span></label>
+          <input id="f-price" class="form-control" type="text" inputmode="numeric" placeholder="R$ 0,00" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Cômodo <span class="req">*</span></label>
+        <div class="room-grid" id="room-grid"></div>
+        <input type="hidden" id="f-room" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Prioridade</label>
+        <div class="prio-row">
+          <div class="prio-opt"     data-v="Alta"  onclick="setPrio('Alta')"><i class="ti ti-flame"></i>Alta</div>
+          <div class="prio-opt sel" data-v="Média" onclick="setPrio('Média')"><i class="ti ti-wave-sine"></i>Média</div>
+          <div class="prio-opt"     data-v="Baixa" onclick="setPrio('Baixa')"><i class="ti ti-leaf"></i>Baixa</div>
+        </div>
+        <input type="hidden" id="f-prio" value="Média" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="f-notes">Observação <span style="font-weight:400;color:var(--soft)">(opcional)</span></label>
+        <textarea id="f-notes" class="form-control" placeholder="Cor, tamanho, modelo preferido…"></textarea>
+      </div>
+      <button type="submit" class="submit-btn"><i class="ti ti-heart-plus"></i> Adicionar à lista</button>
+    </form>
+  </div>
+</div>
+
+<!-- ─── MODAL: COMPARTILHAR ─── -->
+<div class="overlay" id="overlay-share">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-handle"></div>
+    <div class="modal-title">
+      <i class="ti ti-share"></i>Compartilhar com parceiro(a)
+      <button class="modal-close" onclick="closeShare()"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="share-box">
+      <div style="font-size:13px;color:var(--soft);margin-bottom:4px">Código único da casa de vocês</div>
+      <div class="share-code" id="share-code-display">—</div>
+      <div class="share-link" id="share-link-display">—</div>
+    </div>
+    <div class="share-actions">
+      <a class="btn-share-whatsapp" id="whatsapp-btn" href="#" target="_blank">
+        <i class="ti ti-brand-whatsapp" style="font-size:20px"></i> Enviar via WhatsApp
+      </a>
+      <button class="btn-copy" onclick="copyShareLink()">
+        <i class="ti ti-link"></i> Copiar link
+      </button>
+    </div>
+    <div class="share-hint">
+      Seu parceiro(a) só precisa abrir o link uma vez.<br>
+      Depois disso, a lista fica sincronizada automaticamente nos dois dispositivos.
+    </div>
+  </div>
+</div>
+
+<!-- ─── TOASTS ─── -->
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<script>
+'use strict';
+
+/* ── ROOMS ── */
+const ROOMS = [
+  { id:'sala',         name:'Sala de Estar',  short:'Sala',     icon:'ti-sofa',            color:'#C8714A' },
+  { id:'quarto',       name:'Quarto',          short:'Quarto',   icon:'ti-bed',             color:'#9B7E9E' },
+  { id:'cozinha',      name:'Cozinha',         short:'Cozinha',  icon:'ti-chef-hat',        color:'#6B7E5C' },
+  { id:'banheiro',     name:'Banheiro',        short:'Banheiro', icon:'ti-droplet',         color:'#5B8E9E' },
+  { id:'area-servico', name:'Área de Serviço', short:'Serviço',  icon:'ti-washing-machine', color:'#8B8E6B' },
+  { id:'home-office',  name:'Home Office',     short:'Office',   icon:'ti-device-laptop',   color:'#7B6B9E' },
+  { id:'area-externa', name:'Área Externa',    short:'Externa',  icon:'ti-trees',           color:'#4B8E6E' },
+  { id:'outros',       name:'Outros',          short:'Outros',   icon:'ti-package',         color:'#9E8B7B' },
+];
+
+/* ── UTILS ── */
+const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
+const R   = id => document.getElementById(id);
+const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+function fmtBRL(v) { return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function parsePrice(s) { return parseFloat((s||'').replace(/[^\d,]/g,'').replace(',','.'))||0; }
+function roomById(id)  { return ROOMS.find(r=>r.id===id); }
+
+/* ── CASA ID (compartilhado via URL ?casa=XXXX) ── */
+function getCasaId() {
+  const param = new URLSearchParams(location.search).get('casa');
+  if (param) { localStorage.setItem('nossolar_casa', param); return param; }
+  let id = localStorage.getItem('nossolar_casa');
+  if (!id) { id = uid(); localStorage.setItem('nossolar_casa', id); }
+  return id;
+}
+const CASA_ID = getCasaId();
+
+function shareURL() { return `${location.origin}${location.pathname}?casa=${CASA_ID}`; }
+
+/* ── FIREBASE SETUP ── */
+const FB_OK = !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL);
+let db = null, itemsRef = null;
+
+if (FB_OK) {
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db = firebase.database();
+  itemsRef = db.ref(`casas/${CASA_ID}/itens`);
+}
+
+/* ── LOCAL FALLBACK ── */
+function localLoad() {
+  try { return JSON.parse(localStorage.getItem('nossolar_local')||'[]'); }
+  catch { return []; }
+}
+function localSave(arr) { localStorage.setItem('nossolar_local', JSON.stringify(arr)); }
+let localItems = localLoad();
+
+/* ── STATE ── */
+let items  = [];
+let filter = 'todos';
+let previewImg = '';
+
+/* ── SYNC STATUS ── */
+function setSyncStatus(state) {
+  // state: 'online' | 'offline' | 'syncing' | 'local'
+  const dot   = R('sync-dot');
+  const label = R('sync-label');
+  dot.className = 'sync-dot ' + (state === 'local' ? '' : state);
+  const labels = { online:'Sincronizado', offline:'Sem conexão — mostrando cache', syncing:'Sincronizando…', local:'Modo local (Firebase não configurado)' };
+  label.textContent = labels[state] || '';
+}
+
+/* ── FIREBASE LISTENER ── */
+function startFirebaseSync() {
+  R('sync-bar').style.display = '';
+  R('casa-code-display').textContent = CASA_ID;
+  R('share-dot').style.display = '';
+  setSyncStatus('syncing');
+
+  itemsRef.on('value', snapshot => {
+    items = [];
+    snapshot.forEach(child => {
+      items.push({ ...child.val(), _key: child.key });
+    });
+    items.sort((a,b) => b.createdAt - a.createdAt);
+    setSyncStatus('online');
+    renderAll();
+  }, () => setSyncStatus('offline'));
+
+  firebase.database().ref('.info/connected').on('value', snap => {
+    setSyncStatus(snap.val() ? 'online' : 'offline');
+  });
+}
+
+/* ── LOCAL MODE ── */
+function startLocalMode() {
+  items = localLoad();
+  R('sync-bar').style.display = '';
+  R('casa-code-display').textContent = 'local';
+  setSyncStatus('local');
+  renderAll();
+}
+
+/* ── CRUD ── */
+function addItem(data) {
+  if (FB_OK) {
+    setSyncStatus('syncing');
+    return itemsRef.push(data);
+  } else {
+    data._key = uid();
+    localItems.unshift(data);
+    localSave(localItems);
+    items = [...localItems];
+    renderAll();
+  }
+}
+
+function removeItem(key) {
+  if (FB_OK) { setSyncStatus('syncing'); return itemsRef.child(key).remove(); }
+  localItems = localItems.filter(i => i._key !== key);
+  localSave(localItems);
+  items = [...localItems];
+  renderAll();
+}
+
+function updateItem(key, patch) {
+  if (FB_OK) { setSyncStatus('syncing'); return itemsRef.child(key).update(patch); }
+  const it = localItems.find(i => i._key === key);
+  if (it) Object.assign(it, patch);
+  localSave(localItems);
+  items = [...localItems];
+  renderAll();
+}
+
+/* ── ACTIONS ── */
+function deleteItem(key) {
+  const card = document.getElementById('card-' + key);
+  if (!card) return;
+  card.classList.add('removing');
+  setTimeout(() => removeItem(key), 220);
+}
+
+function togglePurchased(key) {
+  const it = items.find(i => i._key === key);
+  if (!it) return;
+  updateItem(key, { purchased: !it.purchased });
+}
+
+/* ── FILTER ── */
+function setFilter(s) {
+  filter = s;
+  document.querySelectorAll('.chip[data-status]').forEach(c => {
+    c.classList.toggle('active', c.dataset.status === s);
+  });
+  renderItems();
+}
+
+/* ── RENDER ── */
+function renderAll()    { renderHeader(); renderStats(); renderItems(); }
+function renderHeader() { R('hdr-total').textContent = fmtBRL(items.filter(i=>!i.purchased).reduce((s,i)=>s+i.price,0)); }
+
+function renderStats() {
+  const total  = items.reduce((s,i)=>s+i.price,0);
+  const pItems = items.filter(i=>!i.purchased);
+  const cItems = items.filter(i=> i.purchased);
+  R('stats-bar').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Itens na lista</div><div class="stat-value">${items.length}</div></div>
+    <div class="stat-card"><div class="stat-label">A comprar</div><div class="stat-value c-terra">${fmtBRL(pItems.reduce((s,i)=>s+i.price,0))}</div></div>
+    <div class="stat-card"><div class="stat-label">Já comprado</div><div class="stat-value c-moss">${fmtBRL(cItems.reduce((s,i)=>s+i.price,0))}</div></div>
+    <div class="stat-card"><div class="stat-label">Total geral</div><div class="stat-value">${fmtBRL(total)}</div></div>`;
+}
+
+function renderItems() {
+  const wrap = R('items-wrap');
+  let visible = items;
+  if (filter === 'pendente') visible = items.filter(i=>!i.purchased);
+  if (filter === 'comprado') visible = items.filter(i=> i.purchased);
+  if (!visible.length) {
+    wrap.innerHTML = `<div class="empty-state"><i class="ti ti-heart-off"></i><h3>Nenhum item encontrado</h3><p>${filter==='todos'?'Clique em "Adicionar item" e comecem a montar a lista dos sonhos de vocês!':'Nenhum item com esse filtro.'}</p></div>`;
+    return;
+  }
+  wrap.innerHTML = ROOMS.map(room => {
+    const ri = visible.filter(i=>i.room===room.id);
+    if (!ri.length) return '';
+    const rTotal = ri.reduce((s,i)=>s+i.price,0);
+    return `<div class="room-section">
+      <div class="room-header">
+        <div class="room-icon" style="background:${room.color}"><i class="ti ${room.icon}"></i></div>
+        <h2 class="room-title">${room.name}</h2>
+        <div class="room-meta"><div class="room-count">${ri.length} item${ri.length!==1?'s':''}</div><div class="room-total">${fmtBRL(rTotal)}</div></div>
+      </div>
+      <div class="cards-grid">${ri.map(cardHTML).join('')}</div>
+    </div>`;
+  }).join('');
+}
+
+function cardHTML(item) {
+  const room   = roomById(item.room);
+  const pClass = {Alta:'p-alta',Média:'p-media',Baixa:'p-baixa'}[item.priority]||'p-media';
+  const origImg = esc(item.image);
+  const proxImg  = esc(imgProxy(item.image));
+  const imgSec  = item.image
+    ? `<img src="${proxImg}" alt="${esc(item.name)}" loading="lazy"
+         onerror="if(!this.dataset.fb){this.dataset.fb=1;this.src='${origImg}'}else{this.replaceWith(Object.assign(document.createElement('div'),{className:'card-placeholder',innerHTML:'<i class=\\'ti ti-photo-off\\'></i><span>Sem imagem</span>'}))}">`
+    : `<div class="card-placeholder"><i class="ti ti-photo"></i><span>Sem imagem</span></div>`;
+  return `
+    <div class="item-card${item.purchased?' purchased':''}" id="card-${item._key}">
+      <div class="card-img-wrap">
+        ${imgSec}
+        ${item.purchased?'<div class="badge-purchased"><i class="ti ti-check"></i>Comprado</div>':''}
+        <div class="badge-priority ${pClass}">${item.priority}</div>
+      </div>
+      <div class="card-body">
+        <h3 class="item-name">${esc(item.name)}</h3>
+        <div class="item-room-tag"><i class="ti ${room?room.icon:'ti-package'}"></i>${room?room.name:'Outros'}</div>
+        <div class="item-price">${fmtBRL(item.price)}</div>
+        ${item.notes?`<div class="item-notes">${esc(item.notes)}</div>`:''}
+        <div class="card-actions">
+          <a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-act"><i class="ti ti-external-link"></i>Ver</a>
+          <button class="btn-act buy${item.purchased?' done':''}" onclick="togglePurchased('${item._key}')">
+            <i class="ti ${item.purchased?'ti-check':'ti-shopping-cart'}"></i>${item.purchased?'Comprado':'Comprar'}
+          </button>
+          <button class="btn-act del" onclick="deleteItem('${item._key}')" title="Excluir"><i class="ti ti-trash"></i></button>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ── MODAL ── */
+function openModal()  { R('overlay').classList.add('open'); document.body.style.overflow='hidden'; setTimeout(()=>R('f-url').focus(),380); }
+function closeModal() { R('overlay').classList.remove('open'); document.body.style.overflow=''; }
+R('btn-open-modal').addEventListener('click', openModal);
+R('btn-close-modal').addEventListener('click', closeModal);
+R('overlay').addEventListener('click', e => { if(e.target===R('overlay')) closeModal(); });
+
+/* ── SHARE MODAL ── */
+function openShare() {
+  const url = shareURL();
+  R('share-code-display').textContent = CASA_ID;
+  R('share-link-display').textContent = url;
+  const msg = `Oi amor! Aqui está o link da nossa lista de desejos "Nosso Lar" 🏠♡\n${url}`;
+  R('whatsapp-btn').href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  R('overlay-share').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeShare() { R('overlay-share').classList.remove('open'); document.body.style.overflow=''; }
+R('btn-share').addEventListener('click', openShare);
+R('overlay-share').addEventListener('click', e => { if(e.target===R('overlay-share')) closeShare(); });
+
+function copyShareLink() {
+  navigator.clipboard.writeText(shareURL()).then(() => toast('Link copiado!','success','ti-check'));
+}
+function copyCode() {
+  navigator.clipboard.writeText(CASA_ID).then(() => toast('Código copiado!','success','ti-check'));
+}
+
+/* ── FORM ── */
+function buildRoomGrid() {
+  R('room-grid').innerHTML = ROOMS.map(r=>`
+    <div class="room-opt" data-rid="${r.id}" onclick="selRoom('${r.id}')" title="${r.name}">
+      <i class="ti ${r.icon}" style="color:${r.color}"></i>${r.short}
+    </div>`).join('');
+}
+function selRoom(id) {
+  document.querySelectorAll('.room-opt').forEach(el=>el.classList.toggle('selected',el.dataset.rid===id));
+  R('f-room').value=id;
+}
+function setPrio(v) {
+  document.querySelectorAll('.prio-opt').forEach(el=>el.classList.toggle('sel',el.dataset.v===v));
+  R('f-prio').value=v;
+}
+
+R('f-price').addEventListener('input', function() {
+  const d = this.value.replace(/\D/g,'');
+  if(!d){this.value='';return;}
+  this.value='R$ '+(parseInt(d,10)/100).toLocaleString('pt-BR',{minimumFractionDigits:2});
+});
+
+R('add-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const url   = R('f-url').value.trim();
+  const name  = R('f-name').value.trim();
+  const price = parsePrice(R('f-price').value);
+  const room  = R('f-room').value;
+  const prio  = R('f-prio').value;
+  const notes = R('f-notes').value.trim();
+  const missing = [];
+  if(!url)   missing.push('URL do produto');
+  if(!name)  missing.push('Nome do item');
+  if(!price) missing.push('Preço');
+  if(!room)  missing.push('Cômodo');
+  if(missing.length){ alert('Preencha os campos obrigatórios:\n• '+missing.join('\n• ')); return; }
+  addItem({ url, name, price, room, priority:prio, notes, image:previewImg, purchased:false, createdAt:Date.now() });
+  closeModal(); resetForm();
+  toast(`"${name}" adicionado!`,'success','ti-heart-filled');
+});
+
+function resetForm() {
+  ['f-url','f-name','f-price','f-notes'].forEach(id=>R(id).value='');
+  R('f-room').value=''; R('url-preview').classList.remove('show'); R('url-preview').innerHTML='';
+  document.querySelectorAll('.room-opt').forEach(el=>el.classList.remove('selected'));
+  setPrio('Média'); previewImg='';
+}
+
+/* ── URL PREVIEW ── */
+let prevTimer=null;
+R('f-url').addEventListener('input',  schedulePrev);
+R('f-url').addEventListener('paste',  ()=>setTimeout(schedulePrev,80));
+function schedulePrev(){ clearTimeout(prevTimer); prevTimer=setTimeout(()=>fetchPreview(R('f-url').value.trim()),900); }
+
+/* Tenta buscar o HTML da página por múltiplos proxies em sequência */
+async function fetchHtml(url) {
+  const proxies = [
+    async u => {
+      const r = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(u)}`, { signal: AbortSignal.timeout(7000) });
+      const j = await r.json();
+      return j.contents;
+    },
+    async u => {
+      const r = await fetch(`https://corsproxy.io/?${encodeURIComponent(u)}`, { signal: AbortSignal.timeout(7000) });
+      return r.text();
+    },
+    async u => {
+      const r = await fetch(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`, { signal: AbortSignal.timeout(7000) });
+      return r.text();
+    },
+  ];
+  for (const proxy of proxies) {
+    try { const html = await proxy(url); if (html && html.length > 100) return html; } catch { /* próximo */ }
+  }
+  return null;
+}
+
+/* Retorna URL da imagem passando pelo proxy weserv para quebrar hotlink */
+function imgProxy(src) {
+  return `https://images.weserv.nl/?url=${encodeURIComponent(src)}&w=600&output=webp&default=1`;
+}
+
+async function fetchPreview(url) {
+  const box = R('url-preview');
+  if (!url.startsWith('http')) { box.classList.remove('show'); return; }
+  box.classList.add('show');
+  box.innerHTML = `<div class="preview-status"><div class="spinner"></div> Carregando prévia…</div>`;
+  previewImg = '';
+
+  const html = await fetchHtml(url);
+  if (!html) { previewErr(); return; }
+
+  const doc    = new DOMParser().parseFromString(html, 'text/html');
+  const ogImg  = doc.querySelector('meta[property="og:image"],meta[name="og:image"],meta[property="twitter:image"],meta[name="twitter:image"]')?.content;
+  const ogTitle= doc.querySelector('meta[property="og:title"]')?.content || doc.title;
+
+  if (ogTitle && !R('f-name').value.trim()) R('f-name').value = ogTitle.slice(0, 90);
+
+  if (ogImg) {
+    previewImg = ogImg;
+    const proxied = imgProxy(ogImg);
+    box.innerHTML = `<img src="${esc(proxied)}" alt="preview" onerror="previewErr()" />`;
+  } else {
+    previewErr();
+  }
+}
+
+function previewErr() {
+  const box = R('url-preview');
+  box.classList.add('show');
+  box.innerHTML = `<div class="preview-status"><i class="ti ti-photo-off" style="font-size:18px"></i> Sem imagem disponível — tudo bem, pode continuar.</div>`;
+  previewImg = '';
+}
+
+/* ── TOASTS ── */
+function toast(msg, type='success', icon='ti-check') {
+  const w=R('toast-wrap');
+  const el=document.createElement('div');
+  el.className=`toast ${type}`;
+  el.innerHTML=`<i class="ti ${icon}"></i>${esc(msg)}`;
+  w.appendChild(el);
+  setTimeout(()=>el.remove(),3200);
+}
+
+/* ── SETUP BANNER ── */
+function dismissSetup() { R('setup-banner').style.display='none'; localStorage.setItem('nossolar_setup_dismissed','1'); }
+if(!FB_OK && !localStorage.getItem('nossolar_setup_dismissed')) R('setup-banner').style.display='';
+
+/* ── BOOT ── */
+buildRoomGrid();
+if (FB_OK) { startFirebaseSync(); }
+else       { startLocalMode(); renderAll(); }
+
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ closeModal(); closeShare(); } });
+</script>
+</body>
+</html>
