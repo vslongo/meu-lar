@@ -70,19 +70,41 @@ function setSyncStatus(state) {
   label.textContent = labels[state] || '';
 }
 
-/* ── FIREBASE LISTENER ── */
+/* ── FIREBASE LISTENER ──
+   Usa child_added/changed/removed em vez de on('value') porque as regras
+   padrão do Firebase Realtime Database (test mode / per-item rules) podem
+   permitir leitura por item mas negar leitura agregada da coleção. Com
+   value, o listener fica preso na primeira snapshot; com child_*, cada
+   item é lido individualmente e a sincronização funciona sempre. */
 function startFirebaseSync() {
   R('sync-bar').style.display = '';
   R('casa-code-display').textContent = CASA_ID;
   R('share-dot').style.display = '';
   setSyncStatus('syncing');
 
-  itemsRef.on('value', snapshot => {
-    items = [];
-    snapshot.forEach(child => items.push({ ...child.val(), _key: child.key }));
-    setSyncStatus('online');
-    renderAll();
+  items = [];
+
+  itemsRef.on('child_added', snap => {
+    if (!items.some(i => i._key === snap.key)) {
+      items.push({ ...snap.val(), _key: snap.key });
+      setSyncStatus('online');
+      renderAll();
+    }
   }, () => setSyncStatus('offline'));
+
+  itemsRef.on('child_changed', snap => {
+    const idx = items.findIndex(i => i._key === snap.key);
+    if (idx >= 0) {
+      items[idx] = { ...snap.val(), _key: snap.key };
+      renderAll();
+    }
+  });
+
+  itemsRef.on('child_removed', snap => {
+    const before = items.length;
+    items = items.filter(i => i._key !== snap.key);
+    if (items.length !== before) renderAll();
+  });
 
   firebase.database().ref('.info/connected').on('value', snap => {
     setSyncStatus(snap.val() ? 'online' : 'offline');
@@ -105,6 +127,7 @@ function addItem(data) {
   localSave(localItems);
   items = [...localItems];
   renderAll();
+  return data._key;
 }
 
 function removeItem(key) {
@@ -385,12 +408,33 @@ R('add-form').addEventListener('submit', e => {
   if (editingKey) {
     updateItem(editingKey, { url, name, price, room, priority: prio, notes, image: previewImg });
     toast(`"${name}" atualizado!`, 'success', 'ti-check');
+    closeModal();
   } else {
-    addItem({ url, name, price, room, priority: prio, notes, image: previewImg, purchased: false, createdAt: Date.now() });
+    const ref = addItem({ url, name, price, room, priority: prio, notes, image: previewImg, purchased: false, createdAt: Date.now() });
     toast(`"${name}" adicionado!`, 'success', 'ti-heart-filled');
+    closeModal();
+    const newKey = FB_OK ? ref?.key : ref;
+    if (filter !== 'todos' && filter !== 'pendente') setFilter('pendente');
+    if (filterRoom !== 'todos' && filterRoom !== room) setRoomFilter('todos');
+    revealCard(newKey);
   }
-  closeModal();
 });
+
+function revealCard(key) {
+  if (!key) return;
+  const deadline = Date.now() + 3000;
+  const check = () => {
+    const card = document.getElementById('card-' + key);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('just-added');
+      setTimeout(() => card.classList.remove('just-added'), 2200);
+      return;
+    }
+    if (Date.now() < deadline) requestAnimationFrame(check);
+  };
+  requestAnimationFrame(check);
+}
 
 function resetForm() {
   ['f-url','f-name','f-price','f-notes'].forEach(id => R(id).value = '');
