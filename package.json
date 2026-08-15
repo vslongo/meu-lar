@@ -1,0 +1,11 @@
+{
+  "name": "meu-lar-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "API REST com permissoes por chave para o Nosso Lar",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node api/server.js",
+    "test": "node api/test.js"
+  }
+}

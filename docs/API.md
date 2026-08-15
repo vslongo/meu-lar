@@ -12,7 +12,7 @@ Feita para integrações externas (ex.: **Hybrid Chat**).
 ## 1. Como subir a API
 
 ```bash
-node --env-file=.env api/server.js
+node --env-file=.env api/server.js   # ou: npm start
 ```
 
 Sem `.env`, exporte as variáveis na mão:
@@ -21,7 +21,7 @@ Sem `.env`, exporte as variáveis na mão:
 MEULAR_API_KEYS="ml_live_xxx:read,create,edit,delete" node api/server.js
 ```
 
-Sem dependências: só Node 18+ (`node:http` + `fetch` nativo). Não há `npm install`.
+Zero dependências: só Node 18+ (`node:http` + `fetch` nativo). O `package.json` existe só para os hosts detectarem o runtime — não há nada para instalar.
 
 Self-check da validação e das permissões:
 
@@ -224,11 +224,42 @@ curl -X DELETE $BASE/itens/-NxAbc123 -H "Authorization: Bearer $KEY" -H "X-Casa-
 
 ---
 
-## 9. Integração com o Hybrid Chat
+## 9. Deploy no Render
+
+O site (`index.html`, `style.css`, `js/`) roda no **GitHub Pages**. A API **não** — Pages só serve arquivo estático. Suba a API separada, como **Web Service** no Render:
+
+| Campo | Valor |
+|---|---|
+| Tipo | **Web Service** (não Static Site) |
+| Repositório | `vslongo/meu-lar` |
+| Branch | `feature/api-permissoes` (ou `main`, depois do merge) |
+| Runtime | Node |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+| Health Check Path | `/v1/health` |
+
+**Environment Variables** (aba *Environment*, não commite isso):
+
+| Chave | Valor |
+|---|---|
+| `MEULAR_API_KEYS` | `ml_live_...:read,create,edit,delete; ml_ro_...:read` |
+| `FIREBASE_DB_URL` | `https://nosso-lar-11d68-default-rtdb.firebaseio.com` |
+
+Não defina `PORT` — o Render injeta a dele e o servidor já respeita.
+
+Depois do deploy a base vira `https://<seu-servico>.onrender.com/v1`. Teste:
+
+```bash
+curl https://<seu-servico>.onrender.com/v1/health
+```
+
+No plano free o serviço hiberna sem tráfego; a primeira chamada depois disso leva ~50s. Se o chat estourar timeout, é isso.
+
+## 10. Integração com o Hybrid Chat
 
 Configure a ferramenta HTTP do chat assim:
 
-- **Base URL:** URL pública da API + `/v1` (em teste local, exponha a porta 3000 por túnel — `ngrok http 3000` ou similar)
+- **Base URL:** `https://<seu-servico>.onrender.com/v1` (ver seção 9; em teste local, exponha a porta 3000 por túnel — `ngrok http 3000` ou similar)
 - **Headers fixos:**
   - `Authorization: Bearer <chave enviada separadamente>`
   - `X-Casa-Id: <código da casa>`
@@ -241,7 +272,7 @@ CORS está liberado para qualquer origem, então dá para chamar direto do naveg
 
 ---
 
-## 10. Notas de segurança
+## 11. Notas de segurança
 
 - A chave dá acesso a **qualquer** casa cujo código o chamador conheça — o código da casa é o único segredo do app hoje. Trate a chave e o código como senhas.
 - `.env` está no `.gitignore`. Nunca faça commit de chave real.
