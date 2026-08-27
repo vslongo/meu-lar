@@ -479,34 +479,148 @@ function imgProxy(src) {
   return `https://images.weserv.nl/?url=${encodeURIComponent(src)}&w=600&output=webp&default=1`;
 }
 
+/* ── BACKEND LOCAL (server.js) — usado quando existe; senão cai nas fontes públicas ── */
+async function fetchLocalAPI(path) {
+  try {
+    const r = await fetch(path, { signal: AbortSignal.timeout(20000) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+
+/* ── API DE METADADOS (roda de fundo, sem chave) ── */
+async function fetchMicrolink(url) {
+  try {
+    const r = await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(12000) });
+    const j = await r.json();
+    if (j.status !== 'success') return null;
+    return { image: j.data?.image?.url || '', title: j.data?.title || '' };
+  } catch { return null; }
+}
+
+/* ── EXTRAÇÃO DE IMAGEM ── */
+function absUrl(src, base) {
+  try { return new URL(src, base).href; } catch { return src; }
+}
+
+// procura qualquer campo "image" dentro do JSON-LD (produto, oferta, etc.)
+function digImage(node) {
+  if (!node) return '';
+  if (typeof node === 'string') return /^https?:/.test(node) ? node : '';
+  if (Array.isArray(node)) { for (const n of node) { const f = digImage(n); if (f) return f; } return ''; }
+  if (typeof node === 'object') {
+    if (node.image) { const f = digImage(node.image); if (f) return f; }
+    if (node.url && /\.(jpe?g|png|webp)/i.test(node.url)) return node.url;
+    for (const k of ['@graph','itemListElement','mainEntity','offers']) { const f = digImage(node[k]); if (f) return f; }
+  }
+  return '';
+}
+
+const BAD_IMG = /sprite|logo|icon|avatar|placeholder|pixel|\.svg(\?|$)/i;
+
+function extractImage(doc, base) {
+  const meta = doc.querySelector('meta[property="og:image"],meta[name="og:image"],meta[property="og:image:secure_url"],meta[property="twitter:image"],meta[name="twitter:image"],meta[itemprop="image"]')?.content;
+  if (meta) return absUrl(meta, base);
+
+  for (const tag of doc.querySelectorAll('script[type="application/ld+json"]')) {
+    try { const f = digImage(JSON.parse(tag.textContent)); if (f) return absUrl(f, base); } catch { /* json quebrado */ }
+  }
+
+  const linkImg = doc.querySelector('link[rel="image_src"]')?.getAttribute('href');
+  if (linkImg) return absUrl(linkImg, base);
+
+  // último recurso: primeira <img> grande da página (ML e afins usam data-src no lazy load)
+  for (const img of doc.querySelectorAll('img')) {
+    const src = img.getAttribute('src') || img.getAttribute('data-src') || img.getAttribute('data-zoom') || '';
+    if (/^(https?:|\/\/)/.test(src) && !BAD_IMG.test(src)) return absUrl(src, base);
+  }
+  return '';
+}
+
+/* ── BUSCA DE IMAGEM POR NOME (quando o site não entrega a foto) ── */
+// ponytail: raspa o Bing pelos proxies públicos — é best-effort e pode falhar quando
+// o proxy estiver fora do ar. Para 100%, subir um backend com chave (Bing/Google CSE/IA).
+async function searchImage(query) {
+  if (!query || query.length < 3) return '';
+
+  const local = await fetchLocalAPI(`/api/image?q=${encodeURIComponent(query)}`);
+  if (local?.image) return local.image;
+
+  const html = await fetchHtml(`https://www.bing.com/images/search?q=${encodeURIComponent(query)}&qft=+filterui:imagesize-large`);
+  if (!html) return '';
+  const m = html.match(/murl&quot;:&quot;(https?:[^&]+?)&quot;/) || html.match(/"murl":"(https?:[^"]+?)"/);
+  return m ? m[1].replace(/\\u002f/gi, '/').replace(/\\\//g, '/') : '';
+}
+
+function showPreviewImg(src) {
+  previewImg = src;
+  R('url-preview').innerHTML = `<img src="${esc(imgProxy(src))}" alt="preview" onerror="previewErr()" />`;
+}
+
+function previewLoading(msg) {
+  R('url-preview').innerHTML = `<div class="preview-status"><div class="spinner"></div> ${esc(msg)}</div>`;
+}
+
+// botão do estado de erro: tenta de novo usando o nome já preenchido
+async function retrySearchImage() {
+  const q = R('f-name').value.trim();
+  if (!q) { toast('Preencha o nome do item primeiro', 'error', 'ti-alert-circle'); return; }
+  previewLoading('Procurando imagem de "' + q + '"…');
+  const found = await searchImage(q);
+  if (found) showPreviewImg(found); else previewErr();
+}
+
 async function fetchPreview(url) {
   const box = R('url-preview');
   if (!url.startsWith('http')) { box.classList.remove('show'); return; }
   box.classList.add('show');
-  box.innerHTML = `<div class="preview-status"><div class="spinner"></div> Carregando prévia…</div>`;
+  previewLoading('Carregando prévia…');
   previewImg = '';
 
-  const html = await fetchHtml(url);
-  if (!html) { previewErr(); return; }
+  let img = '', title = '';
 
-  const doc     = new DOMParser().parseFromString(html, 'text/html');
-  const ogImg   = doc.querySelector('meta[property="og:image"],meta[name="og:image"],meta[property="twitter:image"],meta[name="twitter:image"]')?.content;
-  const ogTitle = doc.querySelector('meta[property="og:title"]')?.content || doc.title;
+  // 1) backend local, se estiver rodando
+  const local = await fetchLocalAPI(`/api/preview?url=${encodeURIComponent(url)}&q=${encodeURIComponent(R('f-name').value.trim())}`);
+  if (local) { img = local.image || ''; title = local.title || ''; }
 
-  if (ogTitle && !R('f-name').value.trim()) R('f-name').value = ogTitle.slice(0, 90);
-
-  if (ogImg) {
-    previewImg = ogImg;
-    box.innerHTML = `<img src="${esc(imgProxy(ogImg))}" alt="preview" onerror="previewErr()" />`;
-  } else {
-    previewErr();
+  // 2) API de metadados
+  const ml = img ? null : await fetchMicrolink(url);
+  if (ml) {
+    title = title || ml.title || '';
+    if (ml.image && !BAD_IMG.test(ml.image)) img = ml.image;
   }
+
+  // 3) raspagem direta da página (og:image, JSON-LD, <img>)
+  if (!img) {
+    const html = await fetchHtml(url);
+    if (html) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      title = title || doc.querySelector('meta[property="og:title"]')?.content || doc.title || '';
+      img = extractImage(doc, url);
+    }
+  }
+
+  // título genérico de site bloqueado ("Mercado Libre") não vira nome do item
+  if (title.trim().split(/\s+/).length >= 3 && !R('f-name').value.trim())
+    R('f-name').value = title.trim().slice(0, 90);
+
+  // 4) o site bloqueou (Mercado Livre e cia): busca a foto pelo nome
+  if (!img) {
+    const q = R('f-name').value.trim() || title.trim();
+    if (q) { previewLoading('O site não entregou a foto — procurando em outra fonte…'); img = await searchImage(q); }
+  }
+
+  if (img) showPreviewImg(img); else previewErr();
 }
 
 function previewErr() {
   const box = R('url-preview');
   box.classList.add('show');
-  box.innerHTML = `<div class="preview-status"><i class="ti ti-photo-off" style="font-size:18px"></i> Sem imagem disponível — tudo bem, pode continuar.</div>`;
+  box.innerHTML = `<div class="preview-status" style="flex-wrap:wrap">
+      <i class="ti ti-photo-off" style="font-size:18px"></i> Sem imagem — busque pelo nome ou cole o link da foto
+      <button type="button" class="btn-act" style="margin-left:auto" onclick="retrySearchImage()"><i class="ti ti-search"></i>Buscar</button>
+      <input type="url" class="form-control" style="flex:1 0 100%;margin-top:8px" placeholder="https://…/foto.jpg"
+             onchange="if(this.value.trim())showPreviewImg(this.value.trim())" />
+    </div>`;
   previewImg = '';
 }
 
