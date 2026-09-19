@@ -24,22 +24,34 @@ servidor. No console do Firebase:
 2. `Authentication → Settings → Authorized domains → Add domain` → `vslongo.github.io`.
 
 O id da casa fica em `usuarios/<uid>/casa` e quem tem acesso em
-`casas/<id>/membros/<uid>`. Regras recomendadas em
-`Realtime Database → Rules` (a casa que ainda não tem `membros` é adotada no
-primeiro login de quem entrar nela):
+`casas/<id>/membros/<uid>`. As regras em uso hoje (`Realtime Database → Regras`):
 
 ```json
 {
   "rules": {
+    "casas": {
+      "$casa": { ".read": "$casa.length >= 10", ".write": "$casa.length >= 10" }
+    },
     "usuarios": {
       "$uid": { ".read": "$uid === auth.uid", ".write": "$uid === auth.uid" }
-    },
+    }
+  }
+}
+```
+
+A regra de `usuarios` é obrigatória: sem ela a gravação do vínculo é negada. A de
+`casas` ainda deixa qualquer um que saiba o id ler e escrever. Para fechar por
+membro — mais seguro, e por isso o app já grava `membros` — troque o bloco `casas`
+por:
+
+```json
     "casas": {
       "$casa": {
         ".read":  "auth != null && data.child('membros').child(auth.uid).exists()",
         ".write": "auth != null && (!data.child('membros').exists() || data.child('membros').child(auth.uid).exists())"
       }
     }
-  }
-}
 ```
+
+Faça isso só depois que as duas contas tiverem logado uma vez (é o login que grava
+`membros`), senão você se tranca para fora da própria lista.

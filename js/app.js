@@ -37,16 +37,28 @@ if (FB_OK) {
 }
 
 /* ── AUTH ── */
+function avisaVinculo(e) {
+  toast('Entrou, mas não deu para salvar a casa na conta: ' + e.message, 'error', 'ti-alert-triangle');
+}
+
 async function resolveCasa(user) {
+  // ponytail: o vínculo com a conta é conveniência, não pré-requisito. Se ele falhar
+  // (regra do banco, rede), a casa ainda abre pelo ?casa= ou pelo localStorage — o que
+  // não pode acontecer é o erro derrubar o boot e a lista aparecer vazia sem explicação.
   const casaRef = db.ref(`usuarios/${user.uid}/casa`);
-  const atual   = (await casaRef.once('value')).val();
   const param   = new URLSearchParams(location.search).get('casa');
-  const casa    = param || atual || localStorage.getItem('nossolar_casa') || uid();
-  if (casa !== atual) {
-    await casaRef.set(casa);
-    await db.ref(`casas/${casa}/membros/${user.uid}`).set(true);
-  }
+
+  let atual = null;
+  try { atual = (await casaRef.once('value')).val(); }
+  catch (e) { avisaVinculo(e); }
+
+  const casa = param || atual || localStorage.getItem('nossolar_casa') || uid();
   localStorage.setItem('nossolar_casa', casa);
+
+  if (casa !== atual) {
+    casaRef.set(casa).catch(avisaVinculo);
+    db.ref(`casas/${casa}/membros/${user.uid}`).set(true).catch(() => {});
+  }
   return casa;
 }
 
