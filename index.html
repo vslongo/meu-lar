@@ -15,6 +15,7 @@
 <!-- ─── FIREBASE SDK ─── -->
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 
 <!-- ─── SETUP BANNER (some só quando não configurado) ─── -->
 <div class="setup-banner" id="setup-banner" style="display:none">
@@ -29,6 +30,21 @@
     </div>
     <p style="font-size:13px;opacity:.7;margin-bottom:16px">Enquanto isso, o app funciona normalmente — os dados ficam só neste navegador.</p>
     <button class="setup-dismiss" onclick="dismissSetup()">Entendi, usar sem sincronização por enquanto</button>
+  </div>
+</div>
+
+<!-- ─── LOGIN ─── -->
+<div class="overlay" id="overlay-login">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-handle"></div>
+    <div class="modal-title"><i class="ti ti-home-heart"></i>Nosso Lar ♡</div>
+    <p style="font-size:14px;color:var(--soft);line-height:1.6;margin-bottom:22px">
+      Entre com sua conta e a lista da sua casa abre em qualquer dispositivo — sem precisar guardar link.
+    </p>
+    <button class="submit-btn" id="btn-google">
+      <i class="ti ti-brand-google"></i><span>Entrar com Google</span>
+    </button>
+    <div class="share-hint" id="login-error" style="display:none;color:var(--terra)"></div>
   </div>
 </div>
 
@@ -62,6 +78,10 @@
     <div class="casa-code">
       Código da casa: <span id="casa-code-display">—</span>
       <button onclick="copyCode()" title="Copiar código"><i class="ti ti-copy"></i></button>
+      <span id="user-box" style="display:none;background:none;letter-spacing:0;padding:0;margin-left:10px">
+        <span id="user-email" style="background:none;letter-spacing:0;padding:0"></span>
+        <button onclick="sairDaConta()" title="Sair da conta"><i class="ti ti-logout"></i></button>
+      </span>
     </div>
   </div>
 </div>
@@ -169,9 +189,12 @@
       </button>
     </div>
     <div class="share-hint">
-      Seu parceiro(a) só precisa abrir o link uma vez.<br>
-      Depois disso, a lista fica sincronizada automaticamente nos dois dispositivos.
+      Seu parceiro(a) abre o link uma vez e entra com a conta dele(a).<br>
+      Depois disso, basta fazer login — o link não é mais necessário.
     </div>
+    <button class="btn-copy" style="width:100%;margin-top:12px" onclick="entrarEmOutraCasa()">
+      <i class="ti ti-login-2"></i> Entrar em outra casa com um código
+    </button>
   </div>
 </div>
 

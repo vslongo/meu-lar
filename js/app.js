@@ -20,15 +20,12 @@ function fmtBRL(v)      { return (v||0).toLocaleString('pt-BR',{style:'currency'
 function parsePrice(s)  { return parseFloat((s||'').replace(/[^\d,]/g,'').replace(',','.'))||0; }
 function roomById(id)   { return ROOMS.find(r=>r.id===id); }
 
-/* ── CASA ID ── */
-function getCasaId() {
-  const param = new URLSearchParams(location.search).get('casa');
-  if (param) { localStorage.setItem('nossolar_casa', param); return param; }
-  let id = localStorage.getItem('nossolar_casa');
-  if (!id) { id = uid(); localStorage.setItem('nossolar_casa', id); }
-  return id;
-}
-const CASA_ID = getCasaId();
+/* ── CASA ID ──
+   Agora o id da casa fica preso à conta, em usuarios/<uid>/casa — por isso o
+   link do dia a dia não precisa mais de ?casa=. O parâmetro continua valendo e
+   tem prioridade: é assim que o convite funciona e que a casa antiga (a que
+   está no localStorage deste navegador) é adotada no primeiro login. */
+let CASA_ID = null;
 function shareURL() { return `${location.origin}${location.pathname}?casa=${CASA_ID}`; }
 
 /* ── FIREBASE SETUP ── */
@@ -37,7 +34,40 @@ let db = null, itemsRef = null;
 if (FB_OK) {
   firebase.initializeApp(FIREBASE_CONFIG);
   db = firebase.database();
-  itemsRef = db.ref(`casas/${CASA_ID}/itens`);
+}
+
+/* ── AUTH ── */
+async function resolveCasa(user) {
+  const casaRef = db.ref(`usuarios/${user.uid}/casa`);
+  const atual   = (await casaRef.once('value')).val();
+  const param   = new URLSearchParams(location.search).get('casa');
+  const casa    = param || atual || localStorage.getItem('nossolar_casa') || uid();
+  if (casa !== atual) {
+    await casaRef.set(casa);
+    await db.ref(`casas/${casa}/membros/${user.uid}`).set(true);
+  }
+  localStorage.setItem('nossolar_casa', casa);
+  return casa;
+}
+
+function entrarComGoogle() {
+  firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider())
+    .catch(e => {
+      R('login-error').style.display = '';
+      R('login-error').textContent = 'Não deu para entrar: ' + e.message;
+    });
+}
+
+function sairDaConta() {
+  // ponytail: reload em vez de desmontar listeners — o boot já refaz tudo do zero.
+  firebase.auth().signOut().then(() => location.reload());
+}
+
+function entrarEmOutraCasa() {
+  // ponytail: prompt nativo — ação rara (só quando o parceiro entra pela 1ª vez).
+  const code = (prompt('Cole o código da casa que você quer abrir:') || '').trim();
+  if (!code) return;
+  location.href = `${location.origin}${location.pathname}?casa=${encodeURIComponent(code)}`;
 }
 
 /* ── LOCAL FALLBACK ── */
@@ -646,7 +676,22 @@ if (!FB_OK && !localStorage.getItem('nossolar_setup_dismissed')) {
 /* ── BOOT ── */
 buildRoomGrid();
 buildRoomChips();
-if (FB_OK) startFirebaseSync();
-else       { startLocalMode(); renderAll(); }
+if (!FB_OK) { startLocalMode(); renderAll(); }
+else {
+  R('btn-google').addEventListener('click', entrarComGoogle);
+  let sincronizando = false;
+  firebase.auth().onAuthStateChanged(async user => {
+    if (!user) { R('overlay-login').classList.add('open'); document.body.style.overflow = 'hidden'; return; }
+    R('overlay-login').classList.remove('open');
+    document.body.style.overflow = '';
+    R('user-box').style.display = '';
+    R('user-email').textContent = user.email || user.displayName || '';
+    if (sincronizando) return;
+    sincronizando = true;
+    CASA_ID  = await resolveCasa(user);
+    itemsRef = db.ref(`casas/${CASA_ID}/itens`);
+    startFirebaseSync();
+  });
+}
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeShare(); } });
