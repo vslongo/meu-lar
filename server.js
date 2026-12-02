@@ -46,30 +46,47 @@ const isDotfile = rel => /(^|[/\\])\./.test(rel);
 
 function safeJson(s) { try { return JSON.parse(s); } catch { return {}; } }
 
-/* ── busca a foto pelo nome quando a loja bloqueia (Mercado Livre e cia) ── */
-async function searchImage(q) {
-  if (!q || q.length < 4) return '';
+/* ── busca fotos do MESMO produto em outra fonte (quando a loja bloqueia) ──
+   Devolve uma lista, não uma foto: metade das URLs de busca bloqueia hotlink, e
+   quem chama precisa poder tentar a seguinte — ou deixar a pessoa trocar. */
+const bingURL = q => `https://www.bing.com/images/async?q=${encodeURIComponent(q)}&first=1&count=35&mmasync=1`;
 
-  // Google Custom Search se as chaves existirem no .env; senão, raspa o Bing.
-  const { GOOGLE_CSE_KEY: key, GOOGLE_CSE_CX: cx } = process.env;
-  if (key && cx) {
-    const r = await fetch(`https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&searchType=image&num=1&q=${encodeURIComponent(q)}`,
-      { signal: AbortSignal.timeout(15000) });
-    const j = await r.json().catch(() => ({}));
-    return j.items?.[0]?.link || '';
-  }
-
-  const html = await getHtml(`https://www.bing.com/images/search?q=${encodeURIComponent(q)}&qft=+filterui:imagesize-large`).catch(() => '');
+function bingCandidates(html, q, n = 6) {
   const words = norm(q).split(/\s+/).filter(w => w.length > 3);
   const cands = [];
   for (const m of html.matchAll(/m="(\{&quot;[\s\S]*?&quot;\})"/g)) {
     const j = safeJson(m[1].replace(/&quot;/g, '"'));
-    if (j.murl) cands.push({ url: j.murl, title: norm(j.t) });
+    if (j.murl && !BAD_IMG.test(j.murl)) cands.push({ url: j.murl, title: norm(j.t) });
   }
-  // ponytail: o Bing mistura anúncio no topo — exige 2 palavras do nome batendo no título.
-  const hit = cands.find(c => words.filter(w => c.title.includes(w)).length >= Math.min(2, words.length));
-  return hit ? hit.url : '';
+  // ponytail: estrito de propósito — o Bing mistura anúncio no topo e, de vez em
+  // quando, devolve resultado de outra busca. Só passa a foto cujo título bate 2
+  // palavras do nome; foto errada no card é pior que card sem foto.
+  const need = Math.min(2, words.length);
+  const hits = cands.filter(c => words.filter(w => c.title.includes(w)).length >= need);
+  return [...new Set(hits.map(c => c.url))].slice(0, n);
 }
+
+async function searchImages(q, n = 6) {
+  if (!q || q.length < 4) return [];
+
+  // Google Custom Search se as chaves existirem no .env; senão, raspa o Bing.
+  const { GOOGLE_CSE_KEY: key, GOOGLE_CSE_CX: cx } = process.env;
+  if (key && cx) {
+    const r = await fetch(`https://www.googleapis.com/customsearch/v1?key=${key}&cx=${cx}&searchType=image&num=${n}&q=${encodeURIComponent(q)}`,
+      { signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    const urls = (j.items || []).map(i => i.link).filter(u => u && !BAD_IMG.test(u));
+    if (urls.length) return urls.slice(0, n);
+  }
+
+  // ponytail: /images/async, não /images/search — a página normal, raspada sem
+  // cookie, de vez em quando devolve o resultado de outra busca ("panelas" virava
+  // "jogos online"); a async responde a consulta certa.
+  const html = await getHtml(bingURL(q)).catch(() => '');
+  return html ? bingCandidates(html, q, n) : [];
+}
+
+const searchImage = async q => (await searchImages(q, 1))[0] || '';
 
 /* ── HTTP ── */
 const MIME = { '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.json':'application/json', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.ico':'image/x-icon' };
@@ -89,14 +106,22 @@ const server = http.createServer(async (req, res) => {
       const html  = await getHtml(target);
       const title = (html.match(/<meta[^>]+og:title[^>]*content=["']([^"']+)["']/i) || html.match(/<title>([^<]*)/i) || [])[1] || '';
       let image   = imageFromHtml(html, target);
-      if (!image) image = await searchImage(title.trim().split(/\s+/).length >= 3 ? title : (u.searchParams.get('q') || ''));
-      return json(res, 200, { image, title });
+      let images  = [];
+      if (!image) {
+        // a loja não entregou foto: procura o mesmo produto em outra fonte
+        images = await searchImages(title.trim().split(/\s+/).length >= 3 ? title : (u.searchParams.get('q') || ''));
+        image  = images[0] || '';
+      }
+      return json(res, 200, { image, images, title });
     } catch (e) { return json(res, 200, { image: '', title: '', error: String(e.message || e) }); }
   }
 
   if (u.pathname === '/api/image') {
-    try { return json(res, 200, { image: await searchImage(u.searchParams.get('q') || '') }); }
-    catch (e) { return json(res, 200, { image: '', error: String(e.message || e) }); }
+    try {
+      const images = await searchImages(u.searchParams.get('q') || '');
+      return json(res, 200, { image: images[0] || '', images });
+    }
+    catch (e) { return json(res, 200, { image: '', images: [], error: String(e.message || e) }); }
   }
 
   // estáticos
@@ -111,4 +136,4 @@ const server = http.createServer(async (req, res) => {
 });
 
 if (require.main === module) server.listen(PORT, () => console.log(`Nosso Lar em http://localhost:${PORT}`));
-module.exports = { server, imageFromHtml, searchImage, isDotfile };
+module.exports = { server, imageFromHtml, searchImage, searchImages, bingCandidates, isDotfile };

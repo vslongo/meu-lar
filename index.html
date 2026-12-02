@@ -57,7 +57,7 @@
         <div class="header-total-label">Total a comprar</div>
         <div class="header-total-value" id="hdr-total">R$ 0,00</div>
       </div>
-      <button class="btn-icon" id="btn-share" title="Compartilhar com parceiro(a)">
+      <button class="btn-icon" id="btn-share" title="Compartilhar com parceiro(a)" aria-label="Compartilhar com parceiro(a)">
         <i class="ti ti-share"></i>
         <div class="dot" id="share-dot" style="display:none"></div>
       </button>
@@ -97,6 +97,10 @@
         <button class="chip active" data-status="todos"    onclick="setFilter('todos')">Todos</button>
         <button class="chip"        data-status="pendente" onclick="setFilter('pendente')">Pendentes</button>
         <button class="chip moss"   data-status="comprado" onclick="setFilter('comprado')">Comprados</button>
+      </div>
+      <div class="search-wrap">
+        <i class="ti ti-search"></i>
+        <input id="f-search" class="search-input" type="search" placeholder="Buscar na lista…" aria-label="Buscar item na lista" />
       </div>
       <div class="sort-wrap">
         <select class="sort-select" id="sort-select" onchange="setSort(this.value)">

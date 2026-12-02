@@ -198,8 +198,9 @@ body { font-family: 'DM Sans', sans-serif; background: var(--sand); color: var(-
 .item-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); }
 .item-card.purchased { opacity: .62; }
 .item-card.purchased .item-name { text-decoration: line-through; color: var(--soft); }
-.card-img-wrap { position: relative; width: 100%; height: 188px; background: var(--sand); overflow: hidden; }
-.card-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s ease; }
+.card-img-wrap { position: relative; width: 100%; height: 188px; background: #fff; overflow: hidden; }
+/* contain, não cover: foto de produto vem com margem branca e o cover cortava o produto */
+.card-img-wrap img { width: 100%; height: 100%; object-fit: contain; padding: 8px; display: block; transition: transform .35s ease; }
 .item-card:hover .card-img-wrap img { transform: scale(1.04); }
 .card-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--sand-dark); }
 .card-placeholder i { font-size: 44px; }
@@ -262,7 +263,7 @@ textarea.form-control { resize: vertical; min-height: 72px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .url-preview-box { margin-top: 10px; border-radius: var(--r-sm); overflow: hidden; border: 1.5px solid var(--sand-mid); display: none; }
 .url-preview-box.show { display: block; }
-.url-preview-box img { width: 100%; height: 150px; object-fit: cover; display: block; }
+.url-preview-box img { width: 100%; height: 150px; object-fit: contain; background: #fff; padding: 6px; display: block; }
 .preview-status { padding: 14px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); background: var(--sand); }
 .room-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .room-opt { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; border-radius: var(--r-sm); border: 1.5px solid var(--sand-mid); cursor: pointer; transition: all .18s; font-size: 11px; font-weight: 500; color: var(--mid); text-align: center; line-height: 1.2; background: var(--white); }
@@ -315,6 +316,36 @@ textarea.form-control { resize: vertical; min-height: 72px; }
 }
 .item-card.just-added { animation: justAdded 2s ease; outline: 2px solid var(--terra); outline-offset: 2px; }
 
+/* ── BUSCA NA LISTA ── */
+.search-wrap { position: relative; margin-left: auto; }
+.search-wrap i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 15px; color: var(--soft); pointer-events: none; }
+.search-input {
+  width: 200px; padding: 8px 14px 8px 33px;
+  border: 1.5px solid var(--sand-mid); border-radius: 50px;
+  background: var(--white); color: var(--dark);
+  font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none;
+  transition: border-color .18s, width .2s;
+}
+.search-input:focus { border-color: var(--terra); width: 240px; }
+.search-input::placeholder { color: var(--soft); }
+
+/* ── FOTO: TROCA E ESTADOS ── */
+.card-img-wrap img { cursor: pointer; }
+.card-placeholder .btn-act { background: var(--white); font-size: 11px; padding: 5px 10px; margin-top: 2px; }
+.preview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; background: var(--sand); }
+.preview-actions .btn-act { background: var(--white); }
+.preview-url { flex: 1 1 150px; width: auto; padding: 7px 11px; font-size: 12px; }
+
+/* ── CAMPO OBRIGATÓRIO EM FALTA ── */
+.form-control.err { border-color: #C41A1A; background: #FEF6F6; }
+.room-grid.err .room-opt { border-color: #C41A1A; }
+.room-grid.err { animation: nudge .3s ease; }
+@keyframes nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* ── EMPTY STATE ── */
+.empty-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 20px; }
+.empty-actions .btn-copy { padding: 11px 20px; }
+
 /* ── RESPONSIVE ── */
 @media (min-width: 640px) {
   .overlay { align-items: center; }
@@ -336,3 +367,9 @@ textarea.form-control { resize: vertical; min-height: 72px; }
   .sort-wrap { margin-left: 0; }
 }
 @media (max-width: 420px) { .cards-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .search-wrap { flex: 1 1 100%; margin-left: 0; order: -1; }
+  .search-input, .search-input:focus { width: 100%; }
+  .card-actions { flex-wrap: wrap; }
+  .preview-url { flex: 1 0 100%; }
+}

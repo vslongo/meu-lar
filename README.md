@@ -10,9 +10,25 @@ do produto fica bem mais confiável (sem CORS e com User-Agent de navegador):
 node --env-file=.env server.js
 ```
 
-Acesse http://localhost:3000. Endpoints: `/api/preview?url=` e `/api/image?q=`.
-Se `GOOGLE_CSE_KEY` e `GOOGLE_CSE_CX` estiverem no `.env`, a busca da foto pelo
-nome usa o Google Custom Search; sem eles, cai na raspagem do Bing.
+Acesse http://localhost:3000. Endpoints: `/api/preview?url=` e `/api/image?q=`
+— os dois devolvem `images`, uma lista de fotos do mesmo produto, para o app
+poder tentar a seguinte quando uma não abre. Se `GOOGLE_CSE_KEY` e
+`GOOGLE_CSE_CX` estiverem no `.env`, a busca da foto pelo nome usa o Google
+Custom Search; sem eles, cai na raspagem do Bing.
+
+## Foto do produto
+
+Quando a loja não entrega a foto (Mercado Livre e cia bloqueiam), o app procura
+o **mesmo produto pelo nome** em outra fonte, confirma que a foto realmente abre
+e grava a que funcionou — inclusive para itens antigos que ficaram sem imagem, e
+para links de foto que morreram depois. No card dá para mandar buscar de novo;
+na hora de adicionar/editar dá para trocar por outra foto do mesmo produto ou
+colar o link de uma.
+
+No GitHub Pages não há backend, e aí essa busca depende de proxies públicos de
+CORS, que vivem caindo. Para ela ficar confiável lá, preencha `IMAGE_SEARCH` em
+`js/config.js` (Google Programmable Search — as instruções estão no próprio
+arquivo). A chave fica visível no código do site: restrinja ela ao seu domínio.
 
 ## Login (conta Google)
 
