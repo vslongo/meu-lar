@@ -26,9 +26,16 @@ na hora de adicionar/editar dá para trocar por outra foto do mesmo produto ou
 colar o link de uma.
 
 No GitHub Pages não há backend, e aí essa busca depende de proxies públicos de
-CORS, que vivem caindo. Para ela ficar confiável lá, preencha `IMAGE_SEARCH` em
-`js/config.js` (Google Programmable Search — as instruções estão no próprio
-arquivo). A chave fica visível no código do site: restrinja ela ao seu domínio.
+CORS, que vivem caindo — lá ela é best-effort. O caminho confiável seria o
+`IMAGE_SEARCH` em `js/config.js` (Google Programmable Search, que responde com
+CORS), mas em 02/12/2026 a Custom Search JSON API devolveu 403 "This project
+does not have the access" tanto num projeto novo quanto no projeto do Firebase,
+com a API ativada e depois de esperar. O mecanismo de busca (`cx`) já está
+criado e configurado com as lojas brasileiras; se o Google liberar o acesso,
+basta preencher a chave. Vale lembrar que o Programmable Search está sendo
+encerrado: a opção "pesquisar em toda a web" some em 01/01/2027.
+
+Com o `server.js` rodando em casa, a busca funciona sem depender de nada disso.
 
 ## Login (conta Google)
 

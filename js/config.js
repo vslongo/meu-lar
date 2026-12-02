@@ -17,4 +17,9 @@ const FIREBASE_CONFIG = {
 //    a web" e "Busca de imagens" ligados → copiar o ID (cx).
 // 2. console.cloud.google.com → APIs → Custom Search API → Credenciais → chave.
 //    Restrinja a chave ao seu domínio (vslongo.github.io) — ela fica visível aqui.
-const IMAGE_SEARCH = { key: "", cx: "" };
+// Estado em 02/12/2026: o mecanismo (cx) existe e funciona, mas a Custom Search
+// JSON API responde 403 "This project does not have the access" em projeto novo
+// e no projeto do Firebase, mesmo ativada e após esperar. O Google está
+// encerrando o Programmable Search (a busca em toda a web sai em 01/01/2027).
+// Se o acesso for liberado, basta preencher key — o resto já está pronto.
+const IMAGE_SEARCH = { key: "", cx: "a0cea17a4d1554cbb" };
