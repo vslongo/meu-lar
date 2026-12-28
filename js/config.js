@@ -12,7 +12,7 @@ const FIREBASE_CONFIG = {
 
 // (opcional) Busca da foto pelo nome do produto feita direto do navegador.
 // No GitHub Pages não há backend, e os proxies públicos usados como alternativa
-// vivem caindo — com estas duas chaves a busca passa a ser confiável.
+// vivem caindo. Hoje o site usa o Buscapé (js/buscape.js) e isto segue sem uso.
 // 1. programmablesearchengine.google.com → criar mecanismo → "Pesquisar em toda
 //    a web" e "Busca de imagens" ligados → copiar o ID (cx).
 // 2. console.cloud.google.com → APIs → Custom Search API → Credenciais → chave.
@@ -23,9 +23,3 @@ const FIREBASE_CONFIG = {
 // encerrando o Programmable Search (a busca em toda a web sai em 01/01/2027).
 // Se o acesso for liberado, basta preencher key — o resto já está pronto.
 const IMAGE_SEARCH = { key: "", cx: "a0cea17a4d1554cbb" };
-
-// Claude no Zapier: acha a foto certa do produto e confere promoções todo dia.
-// O endereço pode ficar público porque o Zapier só atende a casa de vocês (a lista
-// CASAS dentro do workflow). Vazio = desliga o Claude e volta para a busca antiga.
-// Código e passo a passo em zapier/ e no README.
-const AGENTE = { foto: "https://hooks.zapier.com/hooks/catch/29915750/M8J7v4i70BlfixgX/" };
