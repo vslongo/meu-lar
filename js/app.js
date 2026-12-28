@@ -6,7 +6,7 @@ const ROOMS = [
   { id:'quarto',       name:'Quarto',          short:'Quarto',   icon:'ti-bed',             color:'#9B7E9E' },
   { id:'cozinha',      name:'Cozinha',         short:'Cozinha',  icon:'ti-chef-hat',        color:'#6B7E5C' },
   { id:'banheiro',     name:'Banheiro',        short:'Banheiro', icon:'ti-droplet',         color:'#5B8E9E' },
-  { id:'area-servico', name:'Área de Serviço', short:'Serviço',  icon:'ti-washing-machine', color:'#8B8E6B' },
+  { id:'area-servico', name:'Área de Serviço', short:'Serviço',  icon:'ti-wash-machine', color:'#8B8E6B' },
   { id:'home-office',  name:'Home Office',     short:'Office',   icon:'ti-device-laptop',   color:'#7B6B9E' },
   { id:'area-externa', name:'Área Externa',    short:'Externa',  icon:'ti-trees',           color:'#4B8E6E' },
   { id:'outros',       name:'Outros',          short:'Outros',   icon:'ti-package',         color:'#9E8B7B' },
@@ -15,7 +15,7 @@ const ROOMS = [
 /* ── UTILS ── */
 const uid = () => Math.random().toString(36).slice(2) + Date.now().toString(36);
 const R   = id => document.getElementById(id);
-const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+const esc = s => { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML.replace(/"/g, '&quot;'); };
 function fmtBRL(v)      { return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
 function parsePrice(s)  { return parseFloat((s||'').replace(/[^\d,]/g,'').replace(',','.'))||0; }
 function roomById(id)   { return ROOMS.find(r=>r.id===id); }
@@ -152,6 +152,10 @@ function startFirebaseSync() {
     if (items.length !== before) renderAll();
   });
 
+  // opção "me avisar por e-mail" do auxiliar de compras, uma por pessoa da casa
+  const eu = firebase.auth().currentUser;
+  if (eu) db.ref(`casas/${CASA_ID}/avisos/${eu.uid}`).on('value', s => { avisoLigado = !!s.val(); renderAuxiliar(); }, () => {});
+
   firebase.database().ref('.info/connected').on('value', snap => {
     setSyncStatus(snap.val() ? 'online' : 'offline');
   });
@@ -166,8 +170,17 @@ function startLocalMode() {
 }
 
 /* ── CRUD ── */
+// o status volta para "Sincronizado" quando o servidor confirma; antes ficava preso em "Sincronizando…"
+function sincroniza(gravacao) {
+  setSyncStatus('syncing');
+  gravacao.then(() => setSyncStatus('online'), e => {
+    setSyncStatus('offline');
+    toast('Não deu para salvar: ' + e.message, 'error', 'ti-alert-triangle');
+  });
+  return gravacao;
+}
 function addItem(data) {
-  if (FB_OK) { setSyncStatus('syncing'); return itemsRef.push(data); }
+  if (FB_OK) return sincroniza(itemsRef.push(data));
   data._key = uid();
   localItems.unshift(data);
   localSave(localItems);
@@ -177,7 +190,7 @@ function addItem(data) {
 }
 
 function removeItem(key) {
-  if (FB_OK) { setSyncStatus('syncing'); return itemsRef.child(key).remove(); }
+  if (FB_OK) return sincroniza(itemsRef.child(key).remove());
   localItems = localItems.filter(i => i._key !== key);
   localSave(localItems);
   items = [...localItems];
@@ -185,7 +198,7 @@ function removeItem(key) {
 }
 
 function updateItem(key, patch) {
-  if (FB_OK) { setSyncStatus('syncing'); return itemsRef.child(key).update(patch); }
+  if (FB_OK) return sincroniza(itemsRef.child(key).update(patch));
   const it = localItems.find(i => i._key === key);
   if (it) Object.assign(it, patch);
   localSave(localItems);
@@ -272,7 +285,7 @@ function setSort(v) {
 }
 
 /* ── RENDER ── */
-function renderAll()    { renderHeader(); renderStats(); renderItems(); }
+function renderAll()    { renderHeader(); renderStats(); renderAuxiliar(); renderItems(); }
 function renderHeader() { R('hdr-total').textContent = fmtBRL(items.filter(i=>!i.purchased).reduce((s,i)=>s+i.price,0)); }
 
 function renderStats() {
@@ -329,7 +342,7 @@ function renderItems() {
     </div>`;
   }).join('');
 
-  // item sem foto procura o mesmo produto em outra fonte (uma vez por item, em fila)
+  // item sem foto procura o mesmo produto em outra fonte (em fila; ver queueRepair)
   visible.filter(i => !i.image && i.name).forEach(i => queueRepair(i._key));
 }
 
@@ -347,6 +360,7 @@ function cardHTML(item) {
         <h3 class="item-name">${esc(item.name)}</h3>
         <div class="item-room-tag"><i class="ti ${room?room.icon:'ti-package'}"></i>${room?room.name:'Outros'}</div>
         <div class="item-price">${fmtBRL(item.price)}</div>
+        ${ofertaHTML(item)}
         ${item.notes?`<div class="item-notes">${esc(item.notes)}</div>`:''}
         <div class="card-actions">
           <a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer" class="btn-act"><i class="ti ti-external-link"></i>Ver</a>
@@ -367,12 +381,15 @@ function cardHTML(item) {
    card antigo, imagem quebrada) cai no mesmo caminho: procura o MESMO produto
    pelo nome em outra fonte, confirma que a foto abre e grava a que funcionou
    — os dois lados da casa recebem pelo Firebase. */
+const placeholderFoto = (k, icone, texto, botao) => `<div class="card-placeholder" id="img-${k}">
+      ${icone ? `<i class="ti ${icone}"></i>` : '<div class="spinner"></div>'}<span>${texto}</span>
+      ${botao ? `<button class="btn-act" onclick="repairImageNow('${k}')"><i class="ti ti-search"></i>${botao}</button>` : ''}
+    </div>`;
+
 function cardImgHTML(item) {
   const k = item._key;
-  if (!item.image) return `<div class="card-placeholder" id="img-${k}">
-      <i class="ti ti-photo"></i><span>Sem imagem</span>
-      <button class="btn-act" onclick="repairImageNow('${k}')"><i class="ti ti-search"></i>Buscar foto</button>
-    </div>`;
+  if (buscando.has(k)) return placeholderFoto(k, '', 'Claude procurando a foto…');
+  if (!item.image) return placeholderFoto(k, 'ti-photo', item.fotoTentadaEm ? 'Sem foto encontrada' : 'Sem imagem', 'Buscar foto');
   return `<img id="img-${k}" src="${esc(imgProxy(item.image))}" alt="${esc(item.name)}" loading="lazy"
        title="Abrir na loja" onclick="openItemLink('${k}')" onerror="cardImgErr('${k}')">`;
 }
@@ -391,31 +408,114 @@ function openItemLink(key) {
   if (it?.url) window.open(it.url, '_blank', 'noopener');
 }
 
-const fixing = new Set();          // itens que já tentaram achar foto nesta sessão
-let fixChain = Promise.resolve();  // ponytail: uma busca por vez — cada uma é rede externa
+const fixing = new Set();          // itens que já entraram na fila nesta sessão
+const buscando = new Set();        // itens na fila ou em busca agora (o re-render mantém o spinner)
+const filas = [0, 1, 2].map(() => Promise.resolve());  // no máximo 3 buscas ao mesmo tempo
+let proxFila = 0;
+const ESPERA_FOTO = 7 * 86400000;  // busca automática sem resultado só se repete após 7 dias:
+                                   // cada uma gasta tarefa do Zapier, e a lista abre todo dia
 
-function queueRepair(key) {
-  if (fixing.has(key)) return;
-  fixing.add(key);
-  fixChain = fixChain.then(() => repairImage(key)).catch(() => {});
+function pintaFoto(key, html) {
+  const el = document.getElementById('img-' + key);
+  if (el) el.outerHTML = html;
 }
 
-function repairImageNow(key) { fixing.delete(key); queueRepair(key); }
+function queueRepair(key, forcar) {
+  const it = items.find(i => i._key === key);
+  if (!it || buscando.has(key)) return;
+  if (!forcar && (fixing.has(key) || Date.now() - (it.fotoTentadaEm || 0) < ESPERA_FOTO)) {
+    // foto salva que não abre mais e já foi procurada: mostra o botão, não o ícone quebrado
+    if (it.image) pintaFoto(key, placeholderFoto(key, 'ti-photo-off', 'A foto não abre mais', 'Buscar outra'));
+    return;
+  }
+  fixing.add(key);
+  buscando.add(key);
+  pintaFoto(key, cardImgHTML(it));
+  const f = proxFila++ % filas.length;
+  filas[f] = filas[f].then(() => repairImage(key)).catch(() => {}).then(() => { buscando.delete(key); renderItems(); });
+}
+
+function repairImageNow(key) { queueRepair(key, true); }
 
 async function repairImage(key) {
   const it = items.find(i => i._key === key);
   if (!it || !it.name) return;
-  const slot = () => document.getElementById('img-' + key);
-  if (slot()) slot().outerHTML =
-    `<div class="card-placeholder" id="img-${key}"><div class="spinner"></div><span>Procurando foto…</span></div>`;
+  const found = await firstWorking((await searchImages(it.name, it.url)).filter(u => u !== it.image));
+  // o item pode ter sido excluído enquanto a busca rodava: gravar nele criaria um card fantasma
+  if (!items.some(i => i._key === key)) return;
+  await updateItem(key, found ? { image: found, fotoTentadaEm: null } : { fotoTentadaEm: Date.now() });
+}
 
-  const found = await firstWorking((await searchImages(it.name)).filter(u => u !== it.image));
-  if (found) return updateItem(key, { image: found });   // o re-render vem do update
+/* ── AUXILIAR DE COMPRAS ──
+   Quem procura é o Claude, no Zapier, todo dia de manhã (zapier/ofertas/workflow.ts).
+   Ele grava o resultado em itens/<key>/oferta; aqui é só mostrar. */
+let avisoLigado = false;
+const linkSeguro = u => (/^https?:\/\//i.test(u || '') ? u : '');
 
-  if (slot()) slot().outerHTML = `<div class="card-placeholder" id="img-${key}">
-      <i class="ti ti-photo-off"></i><span>Sem foto encontrada</span>
-      <button class="btn-act" onclick="repairImageNow('${key}')"><i class="ti ti-refresh"></i>Tentar de novo</button>
+// oferta de mais de 3 dias não aparece: preço velho engana mais do que ajuda
+function ofertaDe(item) {
+  const o = item.oferta;
+  return o && !item.purchased && o.preco > 0 && Date.now() - o.em < 3 * 86400000 ? o : null;
+}
+
+function ofertaHTML(item) {
+  const o = ofertaDe(item);
+  if (!o) return '';
+  const link = linkSeguro(o.url);
+  const abre = link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">` : '<span>';
+  const fecha = link ? '</a>' : '</span>';
+  if (!o.boa) return `<div class="oferta-hoje">${abre}Hoje: ${fmtBRL(o.preco)} · ${esc(o.loja)}${fecha}</div>`;
+  return `<div class="oferta-boa">
+      <div class="oferta-topo"><i class="ti ti-discount-2"></i>${o.desconto > 0 ? `${Number(o.desconto)}% abaixo da lista` : 'Abaixo do preço normal'}</div>
+      <div class="oferta-preco">${fmtBRL(o.preco)} <small>${esc(o.loja)}</small></div>
+      <p>${esc(o.recomendacao)}</p>
+      ${link ? `${abre}Ver oferta <i class="ti ti-external-link"></i></a>` : ''}
     </div>`;
+}
+
+function renderAuxiliar() {
+  const box = R('auxiliar');
+  if (!FB_OK || !AGENTE.foto || !items.length) { box.innerHTML = ''; return; }
+  const vistos = items.filter(ofertaDe);
+  const boas   = vistos.filter(i => i.oferta.boa).sort((a, b) => b.oferta.desconto - a.oferta.desconto);
+  const ultima = Math.max(0, ...vistos.map(i => i.oferta.em));
+  const quando = ultima && new Date(ultima).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const economia = boas.reduce((t, i) => t + Math.max(0, i.price - i.oferta.preco), 0);
+  const email = firebase.auth().currentUser?.email;
+
+  const titulo = boas.length
+    ? `${boas.length} ${boas.length === 1 ? 'item em promoção' : 'itens em promoção'}${economia > 0 ? `, ${fmtBRL(economia)} a menos que na lista` : ''}`
+    : vistos.length ? 'Nenhuma promoção boa agora' : 'De olho nos preços da lista';
+
+  box.innerHTML = `<div class="auxiliar">
+      <div class="auxiliar-topo">
+        <i class="ti ti-shopping-bag-heart"></i>
+        <div>
+          <div class="auxiliar-rotulo">Auxiliar de compras</div>
+          <div class="auxiliar-titulo">${titulo}</div>
+          <div class="auxiliar-quando">${quando ? `O Claude conferiu em ${quando}` : 'O Claude confere os preços todo dia às 9h'}</div>
+        </div>
+        ${email ? `<label class="auxiliar-aviso" title="As promoções vão para ${esc(email)}">
+          <input type="checkbox" ${avisoLigado ? 'checked' : ''} onchange="ligarAviso(this.checked)" />Me avisar por e-mail
+        </label>` : ''}
+      </div>
+      ${boas.map(i => `<button class="auxiliar-item" onclick="irParaItem('${i._key}')">
+        <span>${esc(i.name)}</span><b>${fmtBRL(i.oferta.preco)}</b><small>${esc(i.oferta.loja)}</small>
+      </button>`).join('')}
+    </div>`;
+}
+
+function irParaItem(key) {
+  if (!document.getElementById('card-' + key)) clearFilters();
+  revealCard(key);
+}
+
+function ligarAviso(ligar) {
+  const eu = firebase.auth().currentUser;
+  if (!eu?.email) return;
+  db.ref(`casas/${CASA_ID}/avisos/${eu.uid}`).set(ligar ? eu.email : null)
+    .then(() => toast(ligar ? `Promoções vão chegar em ${eu.email}` : 'Avisos por e-mail desligados', 'success', 'ti-mail'))
+    .catch(e => { renderAuxiliar(); toast('Não deu para salvar: ' + e.message, 'error', 'ti-alert-triangle'); });
 }
 
 /* ── MODAL ── */
@@ -510,7 +610,11 @@ R('add-form').addEventListener('submit', e => {
   if (markMissing(missing)) return;
 
   if (editingKey) {
-    updateItem(editingKey, { url, name, price, room, priority: prio, notes, image: previewImg });
+    const antes = items.find(i => i._key === editingKey) || {};
+    const patch = { url, name, price, room, priority: prio, notes, image: previewImg };
+    if (name !== antes.name || price !== antes.price) patch.oferta = null;   // comparação ficou velha
+    if (name !== antes.name) { patch.fotoTentadaEm = null; fixing.delete(editingKey); }
+    updateItem(editingKey, patch);
     toast(`"${name}" atualizado!`, 'success', 'ti-check');
     closeModal();
   } else {
@@ -563,10 +667,11 @@ function resetForm() {
   document.querySelectorAll('.room-opt').forEach(el => el.classList.remove('selected'));
   document.querySelectorAll('.err').forEach(el => el.classList.remove('err'));
   setPrio('Média');
-  previewImg = ''; previewCands = []; previewIdx = -1;
+  previewImg = ''; previewCands = []; previewIdx = -1; previewVez++;
 }
 
 /* ── URL PREVIEW ── */
+let previewVez = 0;   // cada prévia nova invalida a anterior, que pode demorar a responder
 let prevTimer = null;
 R('f-url').addEventListener('input', schedulePrev);
 R('f-url').addEventListener('paste', () => setTimeout(schedulePrev, 80));
@@ -599,6 +704,7 @@ async function fetchHtml(url) {
 
 function imgProxy(src) {
   if (!src) return '';
+  if (/^https:\/\/image\.zst\.com\.br\//.test(src)) return src;   // Buscapé recusa o proxy, mas abre direto
   return `https://images.weserv.nl/?url=${encodeURIComponent(src)}&w=600&output=webp&default=1`;
 }
 
@@ -638,7 +744,8 @@ function digImage(node) {
   return '';
 }
 
-const BAD_IMG = /sprite|logo|icon|avatar|placeholder|pixel|\.svg(\?|$)/i;
+// "icon" e "logo" só como palavra inteira: soltos, descartavam "silicone" e "catalogo"
+const BAD_IMG = /sprite|avatar|placeholder|favicon|logotipo|(^|[\/_.-])(logo|icon|pixel)s?([\/_.-]|$)|\.svg(\?|$)/i;
 
 function extractImage(doc, base) {
   const meta = doc.querySelector('meta[property="og:image"],meta[name="og:image"],meta[property="og:image:secure_url"],meta[property="twitter:image"],meta[name="twitter:image"],meta[itemprop="image"]')?.content;
@@ -660,9 +767,29 @@ function extractImage(doc, base) {
 }
 
 /* ── BUSCA DE IMAGEM POR NOME (quando o site não entrega a foto) ── */
-// ponytail: raspa o Bing pelos proxies públicos — é best-effort e pode falhar quando
-// o proxy estiver fora do ar. Para 100%, subir um backend com chave (Bing/Google CSE/IA).
-async function searchImages(query) {
+/* Quem acha a foto é o Claude, no Zapier (zapier/foto/workflow.ts): ele compara os
+   resultados com o nome do item e devolve só as do mesmo produto. O webhook não responde
+   na hora, então a resposta chega pelo Firebase, em casas/<casa>/pedidos/<pedido>. */
+async function claudeImages(nome, url) {
+  const pedido = uid();
+  const ref = db.ref(`casas/${CASA_ID}/pedidos/${pedido}`);
+  const resposta = new Promise(resolve => {
+    ref.on('value', s => { if (s.val()) resolve(s.val().urls || []); }, () => resolve([]));
+    // a busca leva uns 15 s, mas o Zapier às vezes segura o webhook na fila por quase 1 min
+    setTimeout(() => resolve([]), 180000);
+  });
+  try {
+    // no-cors: a resposta do webhook não interessa, e assim só falha de rede cai no catch
+    await fetch(AGENTE.foto, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ casa: CASA_ID, pedido, nome, url: url || '' }) });
+    return Object.values(await resposta);
+  } catch { return []; }
+  finally { ref.off(); ref.remove().catch(() => {}); }
+}
+
+const temAgente = () => !!(AGENTE.foto && FB_OK && CASA_ID);
+
+// Sem o agente configurado, sobra raspar o Bing por proxies públicos, que vivem fora do ar.
+async function searchImages(query, url) {
   if (!query || query.length < 3) return [];
 
   const local = await fetchLocalAPI(`/api/image?q=${encodeURIComponent(query)}`);
@@ -671,6 +798,8 @@ async function searchImages(query) {
 
   const google = await googleImages(query);
   if (google.length) return google;
+
+  if (temAgente()) return claudeImages(query, url);
 
   // mesma razão do server.js: a /images/async responde a consulta certa
   const html = await fetchHtml(`https://www.bing.com/images/async?q=${encodeURIComponent(query)}&first=1&count=35&mmasync=1`);
@@ -717,7 +846,13 @@ function showPreviewImg(src, cands) {
   previewImg = src;
   if (cands) { previewCands = cands; previewIdx = Math.max(0, cands.indexOf(src)); }
   R('url-preview').innerHTML =
-    `<img src="${esc(imgProxy(src))}" alt="prévia do produto" onerror="previewErr()" />` + previewActionsHTML('Outra foto');
+    `<img src="${esc(imgProxy(src))}" alt="prévia do produto" onerror="previewImgErr(this)" />` + previewActionsHTML('Outra foto');
+}
+
+// 1ª falha: o proxy recusou, tenta o endereço original antes de descartar a foto
+function previewImgErr(el) {
+  if (el.dataset.fb || !previewImg) return previewErr();
+  el.dataset.fb = '1'; el.src = previewImg;
 }
 
 function previewActionsHTML(label) {
@@ -739,8 +874,11 @@ async function nextPreviewImg() {
   if (previewIdx + 1 >= previewCands.length) {
     const q = R('f-name').value.trim();
     if (!q) { toast('Preencha o nome do item primeiro', 'error', 'ti-alert-circle'); return; }
-    previewLoading(`Procurando fotos de "${q}"…`);
-    previewCands = (await searchImages(q)).filter(u => u !== previewImg);
+    previewLoading(`Claude procurando fotos de "${q}"…`);
+    const vez = ++previewVez;
+    const achadas = (await searchImages(q, R('f-url').value.trim())).filter(u => u !== previewImg);
+    if (vez !== previewVez) return;
+    previewCands = achadas;
     previewIdx   = -1;
     if (!previewCands.length) { previewErr('Não achei outra foto desse produto'); return; }
   }
@@ -751,7 +889,18 @@ function previewLoading(msg) {
   R('url-preview').innerHTML = `<div class="preview-status"><div class="spinner"></div> ${esc(msg)}</div>`;
 }
 
+// loja bloqueou e não há nome ainda: o próprio link costuma trazer o nome do produto
+function nomeDoLink(url) {
+  try {
+    const partes = decodeURIComponent(new URL(url).pathname).split('/')
+      .map(p => p.replace(/^MLB-?\d+-?/i, '').replace(/(_JM|\.html?)$/i, '').replace(/[-_+]+/g, ' ').trim());
+    const melhor = partes.sort((a, b) => b.split(' ').length - a.split(' ').length)[0] || '';
+    return melhor.split(' ').length >= 3 ? melhor.slice(0, 120) : '';
+  } catch { return ''; }
+}
+
 async function fetchPreview(url) {
+  const vez = ++previewVez;
   const box = R('url-preview');
   if (!url.startsWith('http')) { box.classList.remove('show'); return; }
   box.classList.add('show');
@@ -762,18 +911,22 @@ async function fetchPreview(url) {
 
   // 1) backend local, se estiver rodando
   const local = await fetchLocalAPI(`/api/preview?url=${encodeURIComponent(url)}&q=${encodeURIComponent(R('f-name').value.trim())}`);
+  if (vez !== previewVez) return;
   if (local) { img = local.image || ''; title = local.title || ''; previewCands = local.images || []; }
 
   // 2) API de metadados
   const ml = img ? null : await fetchMicrolink(url);
+  if (vez !== previewVez) return;
   if (ml) {
     title = title || ml.title || '';
     if (ml.image && !BAD_IMG.test(ml.image)) img = ml.image;
   }
 
-  // 3) raspagem direta da página (og:image, JSON-LD, <img>)
-  if (!img) {
+  // 3) raspagem direta da página (og:image, JSON-LD, <img>). Com o agente ligado, quem abre
+  //    a página é ele: esperar os proxies públicos só somava até 54 s de tela parada
+  if (!img && !temAgente()) {
     const html = await fetchHtml(url);
+    if (vez !== previewVez) return;
     if (html) {
       const doc = new DOMParser().parseFromString(html, 'text/html');
       title = title || doc.querySelector('meta[property="og:title"]')?.content || doc.title || '';
@@ -787,12 +940,16 @@ async function fetchPreview(url) {
 
   // 4) o site bloqueou (Mercado Livre e cia): busca o MESMO produto pelo nome
   if (!img) {
-    const q = R('f-name').value.trim() || title.trim();
+    const doTitulo = title.trim().split(/\s+/).length >= 3 ? title.trim() : '';
+    const q = R('f-name').value.trim() || doTitulo || nomeDoLink(url);
     if (q && !previewCands.length) {
-      previewLoading('O site não entregou a foto — procurando o mesmo produto em outra fonte…');
-      previewCands = await searchImages(q);
+      previewLoading('A loja não entregou a foto. O Claude está procurando o mesmo produto. Pode salvar sem esperar: a foto entra depois.');
+      const achadas = await searchImages(q, url);
+      if (vez !== previewVez) return;
+      previewCands = achadas;
     }
     img = await firstWorking(previewCands);
+    if (vez !== previewVez) return;
   }
 
   if (img) showPreviewImg(img, previewCands.length ? previewCands : [img]);
