@@ -16,6 +16,39 @@ poder tentar a seguinte quando uma não abre. Se `GOOGLE_CSE_KEY` e
 `GOOGLE_CSE_CX` estiverem no `.env`, a busca da foto pelo nome usa o Google
 Custom Search; sem eles, cai na raspagem do Bing.
 
+## Claude no app (via Zapier)
+
+Dois workflows no Zapier fazem o trabalho que um site estático não consegue. O
+código deles está em `zapier/`; usam o Claude já incluso no Zapier, sem chave da
+Anthropic.
+
+- **Foto do produto** (`zapier/foto/workflow.ts`): o app manda nome e link para um
+  webhook, o Zapier junta fotos do Buscapé e da página da loja, o Claude escolhe
+  só as do mesmo produto e a resposta volta por `casas/<id>/pedidos/<pedido>`
+  (o app apaga depois de ler). Leva uns 15 segundos, às vezes até 1 minuto se o Zapier segurar o webhook na fila. Busca automática sem
+  resultado só se repete após 7 dias; o botão do card busca na hora.
+- **Auxiliar de compras** (`zapier/ofertas/workflow.ts`): todo dia às 9h confere no
+  Buscapé o preço dos itens pendentes (até 40, prioridade Alta primeiro). O Claude
+  confirma que a oferta é do mesmo produto e escreve a recomendação. É promoção
+  quando está 10% abaixo do preço anotado na lista, ou 10% abaixo do preço normal
+  depois de 5 dias de histórico. Aparece no card e no painel "Auxiliar de compras";
+  quem marcar "Me avisar por e-mail" recebe também por e-mail, sem repetir a mesma
+  promoção (só se cair mais 3% ou após 14 dias).
+
+O que fica no Firebase, dentro de `casas/<id>`: `itens/<item>/oferta` (última
+oferta), `precos/<item>/<dia>` (histórico), `avisos/<uid>` (e-mail de quem pediu
+aviso) e `avisados/<item>` (o que já foi avisado).
+
+Para configurar do zero: crie os dois workflows no Zapier com esses arquivos (o
+primeiro com gatilho Webhooks "Catch Hook", o segundo com Schedule diário), troque
+`COLE_AQUI_O_CODIGO_DA_CASA` pelo código da casa **só no Zapier** (ele dá acesso à
+lista, não pode vir para o repositório) e cole o endereço do webhook em `AGENTE`,
+no `js/config.js`. Com `AGENTE.foto` vazio, o app volta para a busca antiga.
+
+Os workflows acessam o Firebase pela regra atual de `casas` (quem sabe o código lê
+e escreve). Se um dia fechar por membro, como descrito em "Login", eles param até
+ganharem uma conexão Firebase no Zapier.
+
 ## Foto do produto
 
 Quando a loja não entrega a foto (Mercado Livre e cia bloqueiam), o app procura
@@ -25,17 +58,10 @@ para links de foto que morreram depois. No card dá para mandar buscar de novo;
 na hora de adicionar/editar dá para trocar por outra foto do mesmo produto ou
 colar o link de uma.
 
-No GitHub Pages não há backend, e aí essa busca depende de proxies públicos de
-CORS, que vivem caindo — lá ela é best-effort. O caminho confiável seria o
-`IMAGE_SEARCH` em `js/config.js` (Google Programmable Search, que responde com
-CORS), mas em 02/12/2026 a Custom Search JSON API devolveu 403 "This project
-does not have the access" tanto num projeto novo quanto no projeto do Firebase,
-com a API ativada e depois de esperar. O mecanismo de busca (`cx`) já está
-criado e configurado com as lojas brasileiras; se o Google liberar o acesso,
-basta preencher a chave. Vale lembrar que o Programmable Search está sendo
-encerrado: a opção "pesquisar em toda a web" some em 01/01/2027.
-
-Com o `server.js` rodando em casa, a busca funciona sem depender de nada disso.
+No site publicado quem procura é o Claude (seção acima). Com o `server.js` rodando em
+casa, a busca é local. Sem nenhum dos dois, sobram proxies públicos de CORS, que
+vivem fora do ar. O `IMAGE_SEARCH` em `js/config.js` (Google Programmable Search)
+segue sem uso: a API devolve 403 e o serviço está sendo encerrado.
 
 ## Login (conta Google)
 

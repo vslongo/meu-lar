@@ -23,3 +23,9 @@ const FIREBASE_CONFIG = {
 // encerrando o Programmable Search (a busca em toda a web sai em 01/01/2027).
 // Se o acesso for liberado, basta preencher key — o resto já está pronto.
 const IMAGE_SEARCH = { key: "", cx: "a0cea17a4d1554cbb" };
+
+// Claude no Zapier: acha a foto certa do produto e confere promoções todo dia.
+// O endereço pode ficar público porque o Zapier só atende a casa de vocês (a lista
+// CASAS dentro do workflow). Vazio = desliga o Claude e volta para a busca antiga.
+// Código e passo a passo em zapier/ e no README.
+const AGENTE = { foto: "https://hooks.zapier.com/hooks/catch/29915750/M8J7v4i70BlfixgX/" };
