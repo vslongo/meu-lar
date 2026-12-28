@@ -11,7 +11,8 @@ const sdk = createZapierSdk();
 // senão qualquer um gastaria as tarefas do Zapier. O código real fica só no Zapier.
 const CASAS = ["COLE_AQUI_O_CODIGO_DA_CASA"];
 const DB = "https://nosso-lar-11d68-default-rtdb.firebaseio.com";
-const MODELO = "anthropic/claude-opus-5-5"; // incluso no Zapier, sem chave da Anthropic
+// Haiku custa 1 tarefa do Zapier por foto; o Opus custa 5 e escolheu igual em 7 de 7 produtos testados
+const MODELO = "anthropic/claude-haiku-5-5"; // incluso no Zapier, sem chave da Anthropic
 const NAVEGADOR = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
   "Accept-Language": "pt-BR,pt;q=0.9",
