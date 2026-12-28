@@ -18,9 +18,9 @@ Custom Search; sem eles, cai na raspagem do Bing.
 
 ## Claude no app
 
-De hora em hora uma tarefa agendada do Claude (claude.ai/code/routines) confere os
-preços e as fotos da lista. Ela roda na nuvem e usa o limite do próprio plano do
-Claude: sem Zapier e sem chave de API.
+De hora em hora, das 7h às 23h, uma tarefa agendada do Claude
+(claude.ai/code/routines) confere os preços e as fotos da lista. Ela roda na nuvem e
+usa o limite do próprio plano do Claude: sem Zapier e sem chave de API.
 
 A conta fica no `auxiliar/compras.js`; o Claude só compara produtos:
 
@@ -38,9 +38,8 @@ compras"; quem marcar "Me avisar por e-mail" recebe também por e-mail, sem repe
 mesma promoção (só se cair mais 3% ou após 14 dias).
 
 O que fica no Firebase, dentro de `casas/<id>`: `itens/<item>/oferta` (última
-oferta), `precos/<item>/<dia>` (menor preço de cada dia), `conferidos/<item>` (o que o Claude
-já comparou), `avisos/<uid>` (e-mail de quem pediu
-aviso) e `avisados/<item>` (o que já foi avisado).
+oferta), `precos/<item>/<dia>` (menor preço de cada dia), `conferidos/<item>`
+(o que o Claude já comparou), `avisos/<uid>` (e-mail de quem pediu aviso) e `avisados/<item>` (o que já foi avisado).
 
 Para configurar do zero, crie a tarefa com este repositório e o conector do Gmail. O
 código da casa vai **só no texto da tarefa**: ele dá acesso à lista e não pode vir
