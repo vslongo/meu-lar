@@ -18,14 +18,15 @@ Custom Search; sem eles, cai na raspagem do Bing.
 
 ## Claude no app
 
-Todo dia às 9h uma tarefa agendada do Claude (claude.ai/code/routines) confere os
+De hora em hora uma tarefa agendada do Claude (claude.ai/code/routines) confere os
 preços e as fotos da lista. Ela roda na nuvem e usa o limite do próprio plano do
 Claude: sem Zapier e sem chave de API.
 
 A conta fica no `auxiliar/compras.js`; o Claude só compara produtos:
 
 1. `buscar` lê a lista, procura no Buscapé os itens pendentes (até 40, prioridade
-   Alta primeiro) e mostra as opções.
+   Alta primeiro) e mostra só os que mudaram desde a última conferência. Se nada
+   mudou, a rodada acaba aqui e quase não gasta. Uma vez por dia revê tudo.
 2. O Claude escolhe a oferta que é do mesmo produto, escreve a recomendação e
    confere as fotos que o site escolheu sozinho.
 3. `gravar` calcula os descontos, grava na lista e mostra o e-mail, se houver.
@@ -37,7 +38,8 @@ compras"; quem marcar "Me avisar por e-mail" recebe também por e-mail, sem repe
 mesma promoção (só se cair mais 3% ou após 14 dias).
 
 O que fica no Firebase, dentro de `casas/<id>`: `itens/<item>/oferta` (última
-oferta), `precos/<item>/<dia>` (histórico), `avisos/<uid>` (e-mail de quem pediu
+oferta), `precos/<item>/<dia>` (menor preço de cada dia), `conferidos/<item>` (o que o Claude
+já comparou), `avisos/<uid>` (e-mail de quem pediu
 aviso) e `avisados/<item>` (o que já foi avisado).
 
 Para configurar do zero, crie a tarefa com este repositório e o conector do Gmail. O
