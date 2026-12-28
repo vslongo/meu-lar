@@ -449,7 +449,7 @@ async function repairImage(key) {
 }
 
 /* ── AUXILIAR DE COMPRAS ──
-   Quem procura é o Claude, numa tarefa agendada, todo dia de manhã (auxiliar/compras.js).
+   Quem procura é o Claude, numa tarefa agendada, de hora em hora (auxiliar/compras.js).
    Ele grava o resultado em itens/<key>/oferta; aqui é só mostrar. */
 let avisoLigado = false;
 const linkSeguro = u => (/^https?:\/\//i.test(u || '') ? u : '');
@@ -495,7 +495,7 @@ function renderAuxiliar() {
         <div>
           <div class="auxiliar-rotulo">Auxiliar de compras</div>
           <div class="auxiliar-titulo">${titulo}</div>
-          <div class="auxiliar-quando">${quando ? `O Claude conferiu em ${quando}` : 'O Claude confere os preços todo dia às 9h'}</div>
+          <div class="auxiliar-quando">${quando ? `O Claude conferiu em ${quando}` : 'O Claude confere os preços de hora em hora'}</div>
         </div>
         ${email ? `<label class="auxiliar-aviso" title="As promoções vão para ${esc(email)}">
           <input type="checkbox" ${avisoLigado ? 'checked' : ''} onchange="ligarAviso(this.checked)" />Me avisar por e-mail

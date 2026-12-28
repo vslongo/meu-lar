@@ -54,7 +54,7 @@ assert.deepEqual(Buscape.ler(pagina([{ name: 'a', image: 'https://i.zst.com.br/t
 assert.equal(Buscape.ler('<html>bloqueado</html>'), null, 'página sem os dados não é "nada encontrado"');
 
 /* ── auxiliar de compras: o que vai para o banco ── */
-const { montar, precisaFoto } = require('./auxiliar/compras.js');
+const { montar, precisaFoto, assinatura, renovar } = require('./auxiliar/compras.js');
 const agora = Date.UTC(2026, 11, 28, 12), oferta = preco => ({ nome: 'Geladeira X', preco, loja: 'Loja', url: 'https://b.com/1' });
 const estado = {
   precos: [{ key: 'a', nome: 'Geladeira X', hits: [oferta(850)] }, { key: 'b', nome: 'Fogão', hits: [oferta(100)] }, { key: 'c', nome: 'Mesa', hits: null }],
@@ -81,4 +81,25 @@ assert.equal(montar(estado, { fotos: [{ foto: 1, escolha: 0 }] }, casa, agora).p
 assert.deepEqual(montar(estado, { ofertas: [{ item: 1, oferta: 1 }] }, { itens: {} }, agora).patch, {}, 'item excluído não volta como card fantasma');
 assert.ok(precisaFoto({ name: 'x' }, agora) && !precisaFoto({ name: 'x', image: 'y' }, agora) && !precisaFoto({ name: 'x', fotoClaudeEm: agora - 1000 }, agora));
 
+/* ── de hora em hora: só chama o Claude quando algo muda ── */
+const x1 = { key: 'a', nome: 'Geladeira X', preco: 1000, obs: '', link: '', hits: [oferta(850), oferta(900)] };
+const sig = assinatura(x1, '2026-12-28');
+assert.equal(assinatura({ ...x1, hits: [oferta(900), oferta(850)] }, '2026-12-28'), sig, 'só a ordem mudou: é a mesma coisa');
+assert.notEqual(assinatura({ ...x1, hits: [oferta(849), oferta(900)] }, '2026-12-28'), sig, 'preço novo chama o Claude');
+assert.notEqual(assinatura({ ...x1, preco: 900 }, '2026-12-28'), sig, 'preço da lista editado chama o Claude');
+assert.notEqual(assinatura(x1, '2026-12-29'), sig, 'revê tudo uma vez por dia');
+assert.deepEqual(renovar([x1, { key: 'b', nome: 'Fogão' }, { key: 'z', nome: 'Excluído' }], { itens: { a: { name: 'Geladeira X', oferta: { preco: 850 } }, b: { name: 'Fogão' } } }, 7),
+  { 'itens/a/oferta/em': 7 }, 'só renova oferta que existe, de item que ainda está na lista');
+
+const dias = { '2026-12-23': 950, '2026-12-24': 950, '2026-12-25': 950, '2026-12-26': 950, '2026-12-27': 900 };
+const as15h = deHoje => montar(estado, { ofertas: [{ item: 1, oferta: 1 }] }, { ...casa, precos: { a: { ...dias, '2026-12-28': deHoje } } }, agora);
+assert.equal(as15h(850).patch['itens/a/oferta'].menor, true, 'o mesmo preço mais tarde continua sendo o menor');
+assert.equal(as15h(800).patch['itens/a/oferta'].menor, false, 'já esteve mais barato hoje');
+assert.equal(as15h(800).patch['precos/a/2026-12-28'], 800, 'o histórico guarda o menor preço do dia');
+
+const comOferta = o => montar(estado, { ofertas: [{ item: 1, oferta: 1 }] }, { itens: { a: { ...casa.itens.a, oferta: o } } }, agora).novas.length;
+assert.deepEqual([comOferta(undefined), comOferta({ boa: true, preco: 850 }), comOferta({ boa: false, preco: 990 }), comOferta({ boa: true, preco: 900 })], [1, 0, 1, 1],
+  'só é promoção nova quando aparece ou cai mais 3%');
+
 console.log('ok — todos os checks passaram');
+
