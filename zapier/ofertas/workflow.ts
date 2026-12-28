@@ -42,6 +42,17 @@ async function db(caminho: string, init: { method: string; body?: string } = { m
   return r.json();
 }
 
+// O nome salvo pode ser longo demais (a busca volta vazia) ou genérico. O link da loja costuma
+// trazer o modelo exato, então também vira busca.
+const curto = (s: string) => s.replace(/\s[|–-]\s.*$/, "").replace(/[(),]/g, " ").trim().split(/\s+/).slice(0, 9).join(" ");
+function nomeDoLink(u: string): string {
+  try {
+    const partes = decodeURIComponent(new URL(u).pathname).split("/").filter((p) => (p.match(/-/g) ?? []).length >= 2);
+    const maior = partes.sort((a, b) => b.length - a.length)[0] ?? "";
+    return curto(maior.replace(/^MLB-?\d+-/i, "").replace(/-_JM$/i, "").replace(/-/g, " "));
+  } catch { return ""; }
+}
+
 async function buscape(nome: string): Promise<Hit[] | null> {
   try {
     const r = await sdk.fetch(`https://www.buscape.com.br/search?q=${encodeURIComponent(nome)}`, {
@@ -58,6 +69,14 @@ async function buscape(nome: string): Promise<Hit[] | null> {
       url: new URL(String(h.url), "https://www.buscape.com.br").href,
     }));
   } catch { return null; }
+}
+
+async function ofertasDe(nome: string, link: string): Promise<Hit[] | null> {
+  const q = nomeDoLink(link);
+  const [peloNome, peloLink] = await Promise.all([buscape(nome), q ? buscape(q) : null]);
+  const doNome = peloNome?.length ? peloNome : (await buscape(curto(nome))) ?? peloNome;
+  if (!doNome && !peloLink) return null;
+  return [...new Map([...(doNome ?? []), ...(peloLink ?? [])].map((h) => [h.url, h])).values()];
 }
 
 export default defineDurable({
@@ -93,7 +112,7 @@ export default defineDurable({
           let falhas = 0;
           for (let i = 0; i < lista.itens.length; i += 4) {
             const parte = lista.itens.slice(i, i + 4);
-            const hits = await Promise.all(parte.map((x) => buscape(x.nome)));
+            const hits = await Promise.all(parte.map((x) => ofertasDe(x.nome, x.link)));
             parte.forEach((x, k) => { if (hits[k] === null) falhas++; out.push({ ...x, hits: hits[k] ?? [] }); });
           }
           // falha barulhenta: se nada veio, o Zapier avisa em vez de dizer "sem promoção" para sempre
